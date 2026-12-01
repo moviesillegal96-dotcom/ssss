@@ -23,10 +23,11 @@ const ICON = {
   lib: svg('<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>'),
   more: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
   money: svg('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18M16 15h2"/>'),
+  notes: svg('<path d="M5 3.5h9.5L19 8v12.5H5z"/><path d="M14 3.5V8h5M8.5 12.5h6M8.5 16h3.5"/>'),
   back: svg('<path d="m14.5 5-7 7 7 7"/>'),
   search: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),
 };
-const TABS = [['today', 'Hari ini', ICON.today], ['cal', 'Kalender', ICON.cal], ['todo', 'To-Do', ICON.todo], ['lib', 'All in 1', ICON.lib], ['more', 'Lainnya', ICON.more], ['money', 'Uang', ICON.money]];
+const TABS = [['today', 'Hari ini', ICON.today], ['cal', 'Kalender', ICON.cal], ['todo', 'To-Do', ICON.todo], ['notes', 'Catatan', ICON.notes], ['lib', 'All in 1', ICON.lib], ['more', 'Lainnya', ICON.more], ['money', 'Uang', ICON.money]];
 
 const SECTIONS = {};
 for (const sheet of DATA.sheets) for (const section of sheet.sections) SECTIONS[section.id] = { sheet, section };
@@ -56,7 +57,7 @@ function render() {
   $('#view').innerHTML = VIEWS[view.v](view);
   $('#tabs').innerHTML = `<div class="in">${TABS.map(([id, label, icon]) => `<button class="${!top && UI.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}"><span class="pill">${icon}</span>${label}</button>`).join('')}</div>`;
   if (window.Money) Money.afterRender();
-  const fab = $('#qafab'); if (fab) fab.hidden = !!(top && /^(paste|manage)$/.test(top.v));
+  const fab = $('#qafab'); if (fab) fab.hidden = UI.tab === 'notes' || !!(top && /^(paste|manage|note)$/.test(top.v));
   if (view.focus != null) {
     const el = document.getElementById('b' + view.focus);
     delete view.focus;
@@ -253,6 +254,7 @@ VIEWS.today = () => {
   return `<header class="hero"><div class="cover"></div><div class="grow"><span class="picon">${h < 11 ? '🌤️' : h < 15 ? '☀️' : h < 19 ? '🌇' : '🌙'}</span><p class="eyebrow">${longDate(now)}</p><h1>${greet}${S.settings.name ? ', ' + esc(S.settings.name) : ''}</h1>${motto ? `<p class="motto">${esc(motto)}</p>` : ''}</div>${ring(done, c.total + todos.length)}</header>
     ${picksCard()}
     ${reminderCard()}
+    ${window.Notes ? Notes.homeCard() : ''}
     ${Money.todayCard()}
     ${overdueCard()}
     ${deadlineCard()}

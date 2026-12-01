@@ -317,3 +317,93 @@ body[data-page="more"] { --pcover: var(--cv-more); }
 .m-today .m-safe { font-size: 15px; color: var(--c-green); }
 .title .seg button { color: #55534e; }
 .title .seg button.on { background: #ffffff; color: #37352f; }
+
+/* ---------- Catatan (notes.js) ---------- */
+.nt-seg { margin-bottom: 12px; }
+.nt-sic { position: absolute; left: 12px; top: 9px; display: block; }
+.nt-sic svg { width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+.search.small input { padding-left: 38px; }
+.nt-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 14px; }
+@media (min-width: 560px) { .nt-grid { grid-template-columns: 1fr 1fr; } }
+.nt-card { display: block; width: 100%; text-align: left; background: var(--nc, var(--card)); border: 1px solid var(--ncl, var(--line)); border-radius: 8px; padding: 12px 14px; position: relative; overflow: hidden; }
+.nt-card:active { background: var(--hover); }
+.nt-head { display: flex; align-items: flex-start; gap: 8px; }
+.nt-head b { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.nt-pin { flex: none; color: var(--c-orange); display: block; }
+.nt-pin svg { width: 16px; height: 16px; fill: currentColor; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.nt-thumb { float: right; width: 58px; height: 58px; object-fit: cover; border-radius: 6px; margin: 4px 0 4px 10px; }
+.nt-prev { margin-top: 4px; font-size: 13.5px; color: var(--muted); }
+.nt-prev p { margin: 1px 0; line-height: 1.45; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nt-prev p.cb { position: relative; padding-left: 20px; }
+.nt-prev p.cb i { position: absolute; left: 0; top: 4px; width: 13px; height: 13px; border: 1.5px solid var(--muted); border-radius: 3px; }
+.nt-prev p.cb.on i { background: var(--c-green); border-color: var(--c-green); }
+.nt-prev p.cb.on i::after { content: ""; position: absolute; left: 3px; top: 1px; width: 4px; height: 7px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(40deg); }
+.nt-prev p.cb.on { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent); }
+.nt-more, .nt-empty, .nt-lock { font-size: 12.5px; color: var(--muted); font-style: italic; margin-top: 3px; }
+.nt-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: var(--muted); clear: both; }
+.nt-foot i { display: inline-flex; }
+.nt-foot svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nt-count { background: var(--soft); border-radius: 99px; padding: 1px 8px; font-weight: 600; }
+.nt-count.full { color: var(--c-green); background: var(--b-green); }
+.nt-fold { background: var(--soft); border-radius: 4px; padding: 1px 7px; }
+.nt-fab { position: fixed; }
+.nt-fab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+
+/* note card colours */
+.c-none { --nc: var(--card); --ncl: var(--line); }
+.c-blue { --nc: var(--b-blue); --ncl: transparent; } .c-green { --nc: var(--b-green); --ncl: transparent; }
+.c-yellow { --nc: var(--b-yellow); --ncl: transparent; } .c-orange { --nc: var(--b-orange); --ncl: transparent; }
+.c-pink { --nc: var(--b-pink); --ncl: transparent; } .c-purple { --nc: var(--b-purple); --ncl: transparent; }
+.c-red { --nc: var(--b-red); --ncl: transparent; }
+
+/* the note page */
+.nt-bar .iconbtn.on { color: var(--c-orange); }
+.nt-bar .iconbtn.hi { background: var(--brand); color: #fff; }
+.nt-bar .iconbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.nt-bar .iconbtn.on svg { fill: currentColor; }
+.nt-page { background: var(--nc, transparent); border-radius: 8px; padding: 2px 0 90px; margin: 0 -6px; padding-left: 6px; padding-right: 6px; }
+.nt-page.c-none { background: none; }
+.nt-title { display: block; width: 100%; border: 0; background: none; padding: 6px 0 2px; font: 700 26px/1.25 var(--display); color: var(--ink); outline: none; }
+.nt-title::placeholder { color: color-mix(in srgb, var(--muted) 65%, transparent); }
+.nt-title.read { font-size: 26px; overflow-wrap: anywhere; }
+.nt-meta { font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
+.nt-body { display: block; width: 100%; min-height: 240px; border: 0; background: none; padding: 0; outline: none; resize: none; font: 16px/1.6 var(--body); color: var(--ink); overflow: hidden; }
+.nt-read p { margin: 0 0 2px; line-height: 1.6; overflow-wrap: anywhere; }
+.nt-read p.sp { height: 10px; }
+.nt-cb { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; line-height: 1.5; }
+.nt-cb span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.nt-cb.on span { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent); }
+.nt-cb .ck { flex: none; margin-top: 4px; }
+.nt-cb.small { padding: 3px 0; font-size: 14.5px; }
+.nt-phs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.nt-ph { position: relative; display: block; }
+.nt-ph img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; display: block; }
+.nt-ph i, .nt-file i { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-size: 12px; font-style: normal; }
+.nt-files { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.nt-file { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; }
+.nt-file svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; color: var(--c-red); }
+.nt-file .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-file i { position: static; width: 20px; height: 20px; background: none; color: var(--muted); }
+.nt-tools { position: fixed; left: 0; right: 0; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom)); z-index: 16; display: flex; align-items: center; gap: 4px;
+  max-width: 620px; margin: 0 auto; padding: 8px max(16px, env(safe-area-inset-left, 0px)) 8px max(16px, env(safe-area-inset-right, 0px));
+  background: var(--bg); border-top: 1px solid var(--line); }
+.nt-tools button { width: 40px; height: 40px; border-radius: 6px; display: grid; place-items: center; color: var(--ink); }
+.nt-tools button:active { background: var(--hover); }
+.nt-tools svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nt-chars { font-size: 12px; color: var(--muted); }
+.nt-colors { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.nt-colors button { width: 32px; height: 32px; border-radius: 50%; background: var(--nc); border: 1px solid var(--line); }
+.nt-colors button.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--brand); }
+.nt-on { font-size: 12px; font-weight: 600; color: var(--c-green); background: var(--b-green); border-radius: 99px; padding: 2px 9px; }
+
+/* the Referensi card on Hari ini */
+.nt-home { background: var(--nc, var(--side)); }
+.nt-home > header h3 { display: flex; align-items: center; gap: 7px; }
+.nt-home > header h3 svg { width: 17px; height: 17px; flex: none; fill: currentColor; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; color: var(--c-yellow); }
+.nt-ht { margin: 2px 0; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+
+/* seven tabs fit by giving each a little less room */
+#tabs button { font-size: 10px; }
+#tabs .pill { padding: 3px 8px; }
+#tabs button[data-tab="notes"].on { color: var(--c-yellow); }
+.nt-code { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--soft); border-radius: 4px; padding: 1px 5px; }

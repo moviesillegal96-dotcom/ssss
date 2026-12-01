@@ -69,6 +69,8 @@ function defaultState() {
     pasted: [],       // notes filed by "Tempel catatan": { id, sec: section id, title, items, at }
     deadlines: [],    // { id, text, due: 'YYYY-MM-DD' | null, fast, done, created, doneAt }
     money: null,      // the Uang tab: { cfg, months } (see money.js)
+    nts: [],          // Catatan: free notes with tick-boxes (see notes.js)
+    ntf: [],          // folders for those notes
     reminders: defaultReminders(),
     settings: { name: DATA.owner || '', theme: 'auto', snooze: 30, todoTime: '19:00', notif: true, gradeTarget: 0, onboarded: false },
   };

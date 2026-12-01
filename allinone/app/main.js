@@ -16,6 +16,7 @@ function newDay() {
   if (UI.m.month === lastDay.slice(0, 7)) UI.m.month = t.slice(0, 7);
   lastDay = t;
   pruneOld();
+  if (window.Notes) Notes.newDay();
   syncNotifications();
   return true;
 }

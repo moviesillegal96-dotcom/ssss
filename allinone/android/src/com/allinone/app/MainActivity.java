@@ -5,9 +5,11 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -41,6 +43,7 @@ public class MainActivity extends Activity {
     private static final int REQ_NOTIFICATIONS = 4;
     private static final int REQ_SAVE_FILE = 5;
     private static final int REQ_PICK_FILE = 6;
+    private static final int REQ_PICK_DOC = 7;
 
     /** The activity on screen, so answers given from a notification reach the page right away. */
     private static MainActivity current;
@@ -218,6 +221,47 @@ public class MainActivity extends Activity {
             });
         }
 
+        /**
+         * Lets the user pick any document (a PDF, say) to attach to a note. The file is not copied: the app keeps
+         * lasting read permission on it and remembers where it is, so it opens from wherever it lives on the phone.
+         * What was picked goes to window.onDocPicked as {u: uri, n: name, m: type}.
+         */
+        @JavascriptInterface
+        public void aioPickDoc() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    try {
+                        startActivityForResult(i, REQ_PICK_DOC);
+                    } catch (ActivityNotFoundException e) {
+                        toastJs("Nggak ada aplikasi file di HP ini");
+                    }
+                }
+            });
+        }
+
+        /** Opens an attached document in whatever app on the phone handles it. */
+        @JavascriptInterface
+        public void aioOpenDoc(final String uri, final String mime) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Uri u = Uri.parse(uri);
+                        Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime == null || mime.isEmpty() ? "*/*" : mime)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (ActivityNotFoundException e) {
+                        toastJs("Nggak ada aplikasi yang bisa buka file ini");
+                    } catch (SecurityException e) {
+                        toastJs("File-nya nggak bisa dibuka lagi — mungkin udah dipindah atau dihapus");
+                    }
+                }
+            });
+        }
+
         /** Lets the user choose a backup file; its text goes to window.onFilePicked. */
         @JavascriptInterface
         public void aioPickFile() {
@@ -282,7 +326,40 @@ public class MainActivity extends Activity {
             else callJs("window.onFileSaved && window.onFileSaved(false)");
         } else if (requestCode == REQ_PICK_FILE && uri != null) {
             readFile(uri);
+        } else if (requestCode == REQ_PICK_DOC && uri != null) {
+            takeDoc(uri);
         }
+    }
+
+    /** Keeps lasting read permission on a picked document and tells the page its name and type. */
+    private void takeDoc(Uri uri) {
+        try {
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (SecurityException ignored) {
+            // Some file apps hand out a one-off permission; the attachment then works until the app is closed.
+        }
+        String name = null;
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) name = c.getString(0);
+        } catch (Exception ignored) {
+        }
+        if (name == null) {
+            String last = uri.getLastPathSegment();
+            name = last == null ? "File" : last.substring(last.lastIndexOf('/') + 1);
+        }
+        String mime = getContentResolver().getType(uri);
+        try {
+            JSONObject o = new JSONObject();
+            o.put("u", uri.toString());
+            o.put("n", name);
+            o.put("m", mime == null ? "" : mime);
+            callJs("window.onDocPicked && window.onDocPicked(" + JSONObject.quote(o.toString()) + ")");
+        } catch (JSONException ignored) {
+        }
+    }
+
+    private void toastJs(String msg) {
+        callJs("window.toast && toast(" + JSONObject.quote(msg) + ")");
     }
 
     private void callJs(final String script) {
