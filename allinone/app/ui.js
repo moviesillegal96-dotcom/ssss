@@ -252,9 +252,9 @@ VIEWS.today = () => {
   const c = countable(items);
   const done = c.done + todos.filter((t) => t.done).length;
   return `<header class="hero"><div class="cover"></div><div class="grow"><span class="picon">${h < 11 ? '🌤️' : h < 15 ? '☀️' : h < 19 ? '🌇' : '🌙'}</span><p class="eyebrow">${longDate(now)}</p><h1>${greet}${S.settings.name ? ', ' + esc(S.settings.name) : ''}</h1>${motto ? `<p class="motto">${esc(motto)}</p>` : ''}</div>${ring(done, c.total + todos.length)}</header>
+    ${window.Notes ? Notes.homeCard() : ''}
     ${picksCard()}
     ${reminderCard()}
-    ${window.Notes ? Notes.homeCard() : ''}
     ${Money.todayCard()}
     ${overdueCard()}
     ${deadlineCard()}

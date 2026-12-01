@@ -96,6 +96,25 @@ function loadState() {
   // To-dos added in an app update: each one goes in once, even on a phone that already has data.
   const seenTodo = (S.todoSeen = S.todoSeen || []);
   for (const t of DATA.addTodos || []) if (!seenTodo.includes(t.key)) { seenTodo.push(t.key); S.todos.push({ id: 'u' + (S.nid++), x: t.x, date: t.date, slot: t.slot || 'malam', done: 0 }); }
+  // Notes shipped with an update: each one goes in once, even on a phone that already has notes.
+  const NS = DATA.noteSeed;
+  if (NS && NS.key && !seenTodo.includes(NS.key)) {
+    seenTodo.push(NS.key);
+    S.nts = S.nts || []; S.ntf = S.ntf || [];
+    const fid = {};
+    for (const name of NS.folders || []) {
+      let f = S.ntf.find((x) => x.name === name);
+      if (!f) { f = { id: 'u' + (S.nid++), name }; S.ntf.push(f); }
+      fid[name] = f.id;
+    }
+    const base = Date.now();
+    (NS.notes || []).forEach((n, i) => {
+      if (S.nts.some((x) => x.seed === n.k)) return;
+      S.nts.push({ id: 'u' + (S.nid++), seed: n.k, t: n.t, x: n.x, pin: n.pin || 0, ref: n.ref || 0, fold: fid[n.f] || '',
+        col: n.col || '', ph: [], fl: [], lk: 0, day: n.day || 0, dayOn: n.day ? todayStr() : '', at: base - i * 1000, up: base - i * 1000 });
+    });
+  }
+
   // A to-do list shipped with an update replaces the to-dos once. Old ones that are not on it go to Baru dihapus.
   const L = DATA.todoList;
   if (L && L.key && !seenTodo.includes(L.key)) {
