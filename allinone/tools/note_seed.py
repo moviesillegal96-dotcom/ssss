@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Writes the notes A1O ships with into app/data.js as `window.AIO_DATA.noteSeed`.
 
+Nothing here is pinned or put on Hari ini: that is the user's own choice to make in the app.
+
     python3 allinone/tools/note_seed.py allinone/app/data.js
 
 The wording is Jupiter's own, from the notes he sent; this only files each one under a folder and marks which lines
@@ -13,7 +15,7 @@ FOLDERS = ['Harian', 'Sekolah', 'Uang', 'Prinsip', 'A1O']
 
 NOTES = [
     {
-        'k': 'pagi-v1', 'f': 'Harian', 'col': 'blue', 'pin': 1, 'ref': 1, 'day': 1,
+        'k': 'pagi-v1', 'f': 'Harian', 'col': 'blue', 'day': 1,
         't': 'Pagi: siap-siap & berangkat',
         'x': """*Mandi & Siap-siap*
 [] Cuci rambut, shave, sikat gigi + lidah
@@ -38,7 +40,7 @@ NOTES = [
 [] *Catatan → minta claude organize & masukin planner*""",
     },
     {
-        'k': 'disekolah-v1', 'f': 'Sekolah', 'col': 'yellow', 'pin': 1,
+        'k': 'disekolah-v1', 'f': 'Sekolah', 'col': 'yellow',
         't': 'Di sekolah',
         'x': """*NEVER TALK ABOUT UR SELF, TALK ABOUT THEM. LEARN HOW*
 
@@ -64,7 +66,7 @@ NOTES = [
 *Link langsung kirim ke grup catatan*""",
     },
     {
-        'k': 'ingat-v1', 'f': 'Prinsip', 'col': 'pink', 'pin': 1, 'ref': 1,
+        'k': 'ingat-v1', 'f': 'Prinsip', 'col': 'pink',
         't': 'Ingat',
         'x': """*Sering2 peluk mama&enih Jgn kesel2 sm mama.*
 
@@ -153,7 +155,8 @@ def main():
     pre = 'window.AIO_DATA = '
     i = src.index(pre) + len(pre)
     data, end = json.JSONDecoder().raw_decode(src[i:])
-    data['noteSeed'] = {'key': 'notes-2026-12-01-v2', 'folders': FOLDERS, 'notes': NOTES}
+    data['noteSeed'] = {'key': 'notes-2026-12-01-v3', 'folders': FOLDERS, 'notes': NOTES,
+                        'unpin': ['pagi-v1', 'disekolah-v1', 'ingat-v1']}
     out = src[:src.index(pre)] + pre + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + src[i + end:]
     open(path, 'w', encoding='utf-8').write(out)
     print('%d notes in %d folders -> %s' % (len(NOTES), len(FOLDERS), path))

@@ -275,7 +275,18 @@
     pins().unshift({ n: n.id, x: l.x, at: Date.now() });
     save({ sync: false }); render(); toast('Disematkan di Catatan');
   };
-  ACT.ntUnpinLine = (b) => { pins().splice(Number(b.dataset.k), 1); save({ sync: false }); render(); toast('Lepas sematan'); };
+  ACT.ntUnpinLine = (b) => {
+    const k = Number(b.dataset.k), p = pins()[k];
+    if (!p) return;
+    pins().splice(k, 1);
+    const n = note(p.n);
+    trashed('ntpin', p, p.x, 'Sematan di Catatan' + (n ? ' · ' + title(n) : ''), 'Lepas sematan', k);
+  };
+  TRASH_KINDS.ntpin = { icon: '📌', name: 'Baris disematkan', restore: (p, i) => {
+    if (!note(p.n)) return 'Catatannya sudah nggak ada';
+    if (pinnedAt(p.n, p.x) < 0) pins().splice(i == null ? pins().length : Math.min(i, pins().length), 0, p);
+    return true;
+  } };
   /** Ticking a pinned line from the card ticks it in its note. */
   ACT.ntTickPin = (b) => {
     const n = note(b.dataset.n);
@@ -314,7 +325,22 @@
     i.onchange = () => { if (i.files[0]) addPhoto(i.files[0]); };
     i.click();
   };
-  ACT.ntPhDel = (b, ev) => { ev.stopPropagation(); const n = cur(); if (!n) return; n.ph.splice(Number(b.dataset.i), 1); touch(n); render(); };
+  ACT.ntPhDel = (b, ev) => {
+    if (ev) ev.stopPropagation();
+    const n = cur();
+    if (!n) return;
+    const i = Number(b.dataset.i), [id] = n.ph.splice(i, 1);
+    touch(n);
+    trashed('ntphoto', { n: n.id, i, id }, '📷 Foto', 'Catatan · ' + title(n), 'Foto dihapus');
+  };
+  TRASH_KINDS.ntphoto = { icon: '📷', name: 'Foto catatan', restore: (d) => {
+    const n = note(d.n);
+    if (!n) return 'Catatannya sudah nggak ada';
+    if (!S.photos || !S.photos[d.id]) return 'Fotonya sudah nggak ada';
+    n.ph = n.ph || [];
+    if (!n.ph.includes(d.id)) n.ph.splice(Math.min(d.i, n.ph.length), 0, d.id);
+    return true;
+  } };
   ACT.ntFile = () => {
     if (BRIDGE && BRIDGE.aioPickDoc) { UI.nt.fileFor = (cur() || {}).id; return BRIDGE.aioPickDoc(); }
     openSheet(`<h2>Lampirin file</h2><p class="muted" style="margin-bottom:12px">Nempelin file (PDF, Word, Excel) cuma jalan di aplikasi Android A1O. Di browser, tempel <b>link</b>-nya aja di isi catatan — link apa pun bisa diketuk, termasuk Google Drive dan link dari Claude.</p>
@@ -336,7 +362,21 @@
     if (BRIDGE && BRIDGE.aioOpenDoc) BRIDGE.aioOpenDoc(f.u, f.m || '');
     else toast('File cuma bisa dibuka di aplikasi Android');
   };
-  ACT.ntFileDel = (b, ev) => { ev.stopPropagation(); const n = cur(); if (!n) return; n.fl.splice(Number(b.dataset.i), 1); touch(n); render(); };
+  ACT.ntFileDel = (b, ev) => {
+    if (ev) ev.stopPropagation();
+    const n = cur();
+    if (!n) return;
+    const i = Number(b.dataset.i), [f] = n.fl.splice(i, 1);
+    touch(n);
+    trashed('ntfile', { n: n.id, i, f }, f.n || 'File', 'Catatan · ' + title(n), 'File dilepas');
+  };
+  TRASH_KINDS.ntfile = { icon: '📎', name: 'File catatan', restore: (d) => {
+    const n = note(d.n);
+    if (!n) return 'Catatannya sudah nggak ada';
+    n.fl = n.fl || [];
+    if (!n.fl.some((x) => x.u === d.f.u)) n.fl.splice(Math.min(d.i, n.fl.length), 0, d.f);
+    return true;
+  } };
 
   ACT.ntMenu = () => {
     const n = cur();

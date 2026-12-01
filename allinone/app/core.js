@@ -125,6 +125,8 @@ function loadState() {
       S.nts.push({ id: 'u' + (S.nid++), seed: n.k, sx: strHash(n.x), t: n.t, x: n.x, pin: n.pin || 0, ref: n.ref || 0, fold: fid[n.f] || '',
         col: n.col || '', ph: [], fl: [], lk: 0, day: n.day || 0, dayOn: n.day ? todayStr() : '', at: base - i * 1000, up: base - i * 1000 });
     });
+    // A build can also take back a pin an earlier one set, so nothing stays pinned that the user did not pin.
+    for (const k of NS.unpin || []) { const n = S.nts.find((x) => x.seed === k); if (n) { n.pin = 0; n.ref = 0; } }
     seeded = true;
   }
 
