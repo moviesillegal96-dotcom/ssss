@@ -445,6 +445,7 @@
     const view = document.getElementById('view');
     if (!view) return;
     const top = UI.stack[UI.stack.length - 1];
+    if (top && top.v === 'x') return;        // the private screen is never given a copy button
     const bar = view.querySelector(':scope > .bar');
     if (bar && !hasCopy(bar) && top) {
       const b = document.createElement('button'); b.className = 'link'; b.textContent = 'Salin';

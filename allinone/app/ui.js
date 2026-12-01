@@ -57,7 +57,7 @@ function render() {
   $('#view').innerHTML = VIEWS[view.v](view);
   $('#tabs').innerHTML = `<div class="in">${TABS.map(([id, label, icon]) => `<button class="${!top && UI.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}"><span class="pill">${icon}</span>${label}</button>`).join('')}</div>`;
   if (window.Money) Money.afterRender();
-  const fab = $('#qafab'); if (fab) fab.hidden = UI.tab === 'notes' || !!(top && /^(paste|manage|note)$/.test(top.v));
+  const fab = $('#qafab'); if (fab) fab.hidden = UI.tab === 'notes' || !!(top && /^(paste|manage|note|x)$/.test(top.v));
   if (view.focus != null) {
     const el = document.getElementById('b' + view.focus);
     delete view.focus;
