@@ -432,3 +432,24 @@ body[data-page="more"] { --pcover: var(--cv-more); }
 .xstats b { display: block; font: 600 15px var(--display); }
 .xstats small { color: var(--muted); font-size: 11.5px; }
 .xreset { background: var(--ink); color: var(--bg); }
+
+/* a pin on each line of a note, and the card of pinned lines */
+.nt-ln { display: flex; align-items: flex-start; gap: 4px; }
+.nt-ln > p, .nt-ln > .nt-cb { flex: 1; min-width: 0; }
+.nt-lp { flex: none; width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; color: var(--muted); opacity: .25; margin-top: 1px; }
+.nt-lp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nt-lp:active { background: var(--hover); opacity: .6; }
+.nt-lp.on { opacity: 1; color: var(--c-orange); }
+.nt-lp.on svg { fill: currentColor; }
+.nt-pins { background: var(--b-orange); border-radius: 8px; padding: 12px 14px 8px; }
+.nt-pins > header h3 { color: var(--c-orange); }
+.nt-pr { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--c-orange) 20%, transparent); }
+.nt-pins > header + .nt-pr { border-top: 0; }
+.nt-pr .ck { flex: none; margin-top: 3px; }
+.nt-pd { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--c-orange); margin: 9px 6px 0; }
+.nt-pt { flex: 1; min-width: 0; text-align: left; }
+.nt-pt span { display: block; line-height: 1.45; overflow-wrap: anywhere; }
+.nt-pt small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-pr.done .nt-pt span { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent); }
+.nt-px { flex: none; width: 28px; height: 28px; border-radius: 6px; color: var(--muted); font-size: 15px; }
+.nt-px:active { background: var(--hover); }

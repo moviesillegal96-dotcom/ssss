@@ -43,7 +43,9 @@ older Uang planner (`S.money`, left untouched) become budgets.
 one block of text; a line written as `[] something` becomes a tick-box, so a note works as an everyday list. Per note:
 pin to the top, **Tampilin di Hari ini** (it opens on the dashboard with its tick-boxes ready), **Ulang tiap hari**
 (the ticks empty themselves at midnight), **Kunci** (the text only shows after the app's PIN), a colour, a folder,
-photos, and attached files. Attaching a PDF or document uses the Android file picker: the app keeps lasting read
+photos, and attached files. The pin beside each line in a note pins **that line**: pinned lines gather in a
+**Disematkan** card at the top of the tab, where a tick-box line can be ticked from the card itself and ✕ lets it go.
+A pinned line is held by its own text, so editing the rest of the note leaves it where it is. Attaching a PDF or document uses the Android file picker: the app keeps lasting read
 permission and remembers where the file is instead of copying it, and opens it in whatever app handles it. Links in
 the text are tappable, so a Google Drive or Claude link works as a reference anywhere, browser included.
 

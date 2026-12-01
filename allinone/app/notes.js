@@ -31,6 +31,10 @@
   /* ---------- state ---------- */
   const all = () => (S.nts = S.nts || []);
   const folders = () => (S.ntf = S.ntf || []);
+  /** Single lines pinned out of a note: { n: note id, x: the line's text }. Kept by text, so editing the rest of
+   * the note never moves them, and the line can still be found after the lines around it change. */
+  const pins = () => (S.ntp = S.ntp || []);
+  const pinnedAt = (id, x) => pins().findIndex((p) => p.n === id && p.x === x);
   const note = (id) => all().find((n) => n.id === id);
   const blank = () => ({ id: uid(), t: '', x: '', pin: 0, ref: 0, fold: '', col: '', ph: [], fl: [], lk: 0, day: 0, dayOn: '', at: Date.now(), up: Date.now() });
   UI.nt = { seg: 'all', q: '', fold: '', open: null, edit: false, unlocked: {} };
@@ -116,6 +120,22 @@
       <span class="nt-foot"><span>${when(n.up || n.at)}</span>${bx.length ? `<span class="nt-count${done === bx.length ? ' full' : ''}">${done}/${bx.length}</span>` : ''}${n.day ? `<i title="Diulang tiap hari">${NI.loop}</i>` : ''}${n.ref ? `<i title="Di Hari ini">${NI.star}</i>` : ''}${(n.fl || []).length ? `<i title="Ada file">${NI.clip}</i>` : ''}${n.fold ? `<span class="nt-fold">${esc(folderName(n.fold))}</span>` : ''}</span>
     </button>`;
   }
+  /** The pinned lines, shown above everything in the tab. A line still in its note stays live: tick it from here. */
+  function pinCard() {
+    const rows = pins().map((p, k) => {
+      const n = note(p.n);
+      if (!n || !isOpen(n)) return null;
+      const ls = lines(n), i = ls.findIndex((l) => l.x === p.x);
+      return { k, n, i, l: i >= 0 ? ls[i] : null, x: p.x };
+    }).filter(Boolean);
+    if (!rows.length) return '';
+    return `<section class="card nt-pins"><header><h3>📌 Disematkan</h3><span class="count">${rows.length}</span></header>
+      ${rows.map((r) => `<div class="nt-pr${r.l && r.l.c ? ' done' : ''}">
+        ${r.l && r.l.c != null ? `<button class="ck${r.l.c ? ' on' : ''}" data-act="ntTickPin" data-n="${r.n.id}" data-i="${r.i}" aria-label="Centang"></button>` : '<i class="nt-pd"></i>'}
+        <button class="nt-pt" data-act="ntOpen" data-id="${r.n.id}"><span>${rich(r.x)}</span><small>${esc(title(r.n))}${r.i < 0 ? ' · baris sudah diubah' : ''}</small></button>
+        <button class="nt-px" data-act="ntUnpinLine" data-k="${r.k}" aria-label="Lepas sematan">✕</button></div>`).join('')}</section>`;
+  }
+
   const sorted = (list) => list.slice().sort((a, b) => (b.pin || 0) - (a.pin || 0) || (b.up || b.at) - (a.up || a.at));
   function filtered() {
     const q = UI.nt.q.trim().toLowerCase();
@@ -145,7 +165,8 @@
     const grid = (xs) => `<div class="nt-grid">${xs.map(card).join('')}</div>`;
     return `${head}
       <div class="search small"><span class="nt-sic">${NI.search}</span><input type="search" placeholder="Cari catatan" value="${esc(UI.nt.q)}" data-input="ntq" autocomplete="off"></div>
-      ${list.length ? `${pinned.length ? `<h2 class="sec">📌 Disematkan</h2>${grid(pinned)}${rest.length ? '<h2 class="sec">Lainnya</h2>' : ''}` : ''}${rest.length ? grid(rest) : ''}`
+      ${pinCard()}
+      ${list.length ? `${pinned.length ? `<h2 class="sec">Catatan disematkan</h2>${grid(pinned)}${rest.length ? '<h2 class="sec">Lainnya</h2>' : ''}` : ''}${rest.length ? grid(rest) : ''}`
         : `<div class="card empty"><b>${UI.nt.q ? 'Nggak ketemu' : 'Belum ada catatan'}</b>${UI.nt.q ? '' : 'Pencet ＋ buat nulis. Baris yang diawali <code class="nt-code">[]</code> jadi kotak centang, jadi catatan bisa dipakai buat list harian.'}</div>`}
       <button class="qafab nt-fab" data-act="ntNew" aria-label="Catatan baru">${NI.plus}</button>`;
   };
@@ -163,9 +184,13 @@
     const body = ed
       ? `<textarea class="nt-body" data-input="ntbody" placeholder="Tulis di sini…
 [] baris yang begini jadi kotak centang">${esc(n.x)}</textarea>`
-      : `<div class="nt-read">${lines(n).map((l, i) => (l.c == null
-        ? (l.x.trim() ? `<p>${rich(l.x)}</p>` : '<p class="sp"></p>')
-        : `<div class="nt-cb${l.c ? ' on' : ''}" data-act="ntTick" data-i="${i}"><i class="ck${l.c ? ' on' : ''}"></i><span>${rich(l.x)}</span></div>`)).join('')}</div>`;
+      : `<div class="nt-read">${lines(n).map((l, i) => {
+        if (l.c == null && !l.x.trim()) return '<p class="sp"></p>';
+        const on = pinnedAt(n.id, l.x) >= 0;
+        const body = l.c == null ? `<p>${rich(l.x)}</p>`
+          : `<div class="nt-cb${l.c ? ' on' : ''}" data-act="ntTick" data-i="${i}"><i class="ck${l.c ? ' on' : ''}"></i><span>${rich(l.x)}</span></div>`;
+        return `<div class="nt-ln">${body}<button class="nt-lp${on ? ' on' : ''}" data-act="ntPinLine" data-i="${i}" aria-label="${on ? 'Lepas sematan baris' : 'Sematkan baris'}">${NI.pin}</button></div>`;
+      }).join('')}</div>`;
     const tools = ed ? `<div class="nt-tools">
       <button data-act="ntBox" title="Kotak centang">${NI.check}</button>
       <button data-act="ntPhoto" title="Foto">${NI.photo}</button>
@@ -238,6 +263,28 @@
     setLine(n, i, l);
     save({ sync: false });
     render();
+  };
+  ACT.ntPinLine = (b, ev) => {
+    if (ev) ev.stopPropagation();
+    const n = cur();
+    if (!n) return;
+    const l = lines(n)[Number(b.dataset.i)];
+    if (!l || (l.c == null && !l.x.trim())) return;
+    const at = pinnedAt(n.id, l.x);
+    if (at >= 0) { pins().splice(at, 1); save({ sync: false }); render(); return toast('Lepas sematan'); }
+    pins().unshift({ n: n.id, x: l.x, at: Date.now() });
+    save({ sync: false }); render(); toast('Disematkan di Catatan');
+  };
+  ACT.ntUnpinLine = (b) => { pins().splice(Number(b.dataset.k), 1); save({ sync: false }); render(); toast('Lepas sematan'); };
+  /** Ticking a pinned line from the card ticks it in its note. */
+  ACT.ntTickPin = (b) => {
+    const n = note(b.dataset.n);
+    if (!n) return;
+    const i = Number(b.dataset.i), ls = lines(n), l = ls[i];
+    if (!l || l.c == null) return;
+    l.c = l.c ? 0 : 1;
+    setLine(n, i, l);
+    save({ sync: false }); render();
   };
   ACT.ntPin = () => { const n = cur(); if (!n) return; n.pin = n.pin ? 0 : 1; touch(n); render(); toast(n.pin ? 'Disematkan' : 'Lepas sematan'); };
   ACT.ntBox = () => {
@@ -333,12 +380,24 @@
     const n = cur();
     if (!n) return;
     const i = all().findIndex((x) => x.id === n.id);
+    const mine = pins().filter((p) => p.n === n.id);
     S.nts = all().filter((x) => x.id !== n.id);
+    S.ntp = pins().filter((p) => p.n !== n.id);
     closeSheet();
     UI.stack.pop(); UI.scroll.pop();
-    trashed('note2', n, title(n), 'Catatan', 'Catatan dihapus', i);
+    trashed('note2', { n, pins: mine }, title(n), 'Catatan', 'Catatan dihapus', i);
   };
-  TRASH_KINDS.note2 = { icon: '📝', name: 'Catatan', restore: (n, i) => { const l = all(); if (!l.some((x) => x.id === n.id)) l.splice(i == null ? l.length : Math.min(i, l.length), 0, n); return true; } };
+  TRASH_KINDS.note2 = {
+    icon: '📝',
+    name: 'Catatan',
+    restore: (d, i) => {
+      const n = d && d.n ? d.n : d;                       // 2.1 kept the note on its own; 2.2 keeps its pinned lines too
+      const l = all();
+      if (!l.some((x) => x.id === n.id)) l.splice(i == null ? l.length : Math.min(i, l.length), 0, n);
+      for (const p of (d && d.pins) || []) if (pinnedAt(p.n, p.x) < 0) pins().push(p);
+      return true;
+    },
+  };
   TRASH_KINDS.ntfold = { icon: '📁', name: 'Folder catatan', restore: (d) => { const l = folders(); if (!l.some((f) => f.id === d.f.id)) l.push(d.f); for (const n of all()) if (d.ids.includes(n.id)) n.fold = d.f.id; return true; } };
 
   /* ---------- folders ---------- */
