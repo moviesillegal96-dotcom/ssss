@@ -76,6 +76,9 @@ function defaultState() {
   };
 }
 
+/** Short fingerprint of a string, to tell a seeded note that was never touched from one that was edited. */
+const strHash = (x) => { let h = 5381; const t = String(x); for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
+
 function loadState() {
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { raw = null; }
@@ -95,6 +98,7 @@ function loadState() {
   }
   // To-dos added in an app update: each one goes in once, even on a phone that already has data.
   const seenTodo = (S.todoSeen = S.todoSeen || []);
+  let seeded = false;
   for (const t of DATA.addTodos || []) if (!seenTodo.includes(t.key)) { seenTodo.push(t.key); S.todos.push({ id: 'u' + (S.nid++), x: t.x, date: t.date, slot: t.slot || 'malam', done: 0 }); }
   // Notes shipped with an update: each one goes in once, even on a phone that already has notes.
   const NS = DATA.noteSeed;
@@ -109,10 +113,18 @@ function loadState() {
     }
     const base = Date.now();
     (NS.notes || []).forEach((n, i) => {
-      if (S.nts.some((x) => x.seed === n.k)) return;
-      S.nts.push({ id: 'u' + (S.nid++), seed: n.k, t: n.t, x: n.x, pin: n.pin || 0, ref: n.ref || 0, fold: fid[n.f] || '',
+      const had = S.nts.find((x) => x.seed === n.k);
+      if (had) {
+        // A later build can correct the wording, but only where the note still reads exactly as it was shipped:
+        // once it has been edited on the phone, it is the user's and stays as it is.
+        const clean = had.sx ? had.sx === strHash(had.x) : n.px != null && had.x === n.px;
+        if (clean && had.x !== n.x) { had.t = n.t; had.x = n.x; had.sx = strHash(n.x); had.up = Date.now(); }
+        return;
+      }
+      S.nts.push({ id: 'u' + (S.nid++), seed: n.k, sx: strHash(n.x), t: n.t, x: n.x, pin: n.pin || 0, ref: n.ref || 0, fold: fid[n.f] || '',
         col: n.col || '', ph: [], fl: [], lk: 0, day: n.day || 0, dayOn: n.day ? todayStr() : '', at: base - i * 1000, up: base - i * 1000 });
     });
+    seeded = true;
   }
 
   // A to-do list shipped with an update replaces the to-dos once. Old ones that are not on it go to Baru dihapus.
@@ -125,6 +137,8 @@ function loadState() {
     S.todos = L.todos.map((t) => ({ id: 'u' + (S.nid++), x: t.x, date: t.date, slot: t.slot, done: done.has(t.date + '|' + t.slot + '|' + t.x) ? 1 : 0 }));
   }
   pruneOld();
+  // Anything this build handed over is written out now, so closing the app straight away cannot lose it.
+  if (seeded) saveNow();
 }
 
 /** Sample entries for a demo build, with dates relative to the first start. */

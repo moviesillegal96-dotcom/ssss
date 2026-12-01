@@ -40,7 +40,18 @@ NOTES = [
     {
         'k': 'disekolah-v1', 'f': 'Sekolah', 'col': 'yellow', 'pin': 1,
         't': 'Di sekolah',
-        'x': """*2S: Salam & Senyum, siapapun dimanapun*
+        'x': """*NEVER TALK ABOUT UR SELF, TALK ABOUT THEM. LEARN HOW*
+
+*2S: Salam & Senyum, siapapun dimanapun*
+
+*Catet yang penting aja / copy punya temen*
+
+*Force the word thank you out ur mouth*
+
+*Catatan sklh langsung taro kalender/catatan, jangan nunggu balik*
+
+*Link langsung kirim ke grup catatan*""",
+        'px': """*2S: Salam & Senyum, siapapun dimanapun*
 
 *NEVER TALK ABOUT UR SELF, TALK ABOUT THEM. LEARN HOW*
 
@@ -55,7 +66,16 @@ NOTES = [
     {
         'k': 'ingat-v1', 'f': 'Prinsip', 'col': 'pink', 'pin': 1, 'ref': 1,
         't': 'Ingat',
-        'x': """*Sering2 peluk mama & enih. Jgn kesel2 sm mama.*
+        'x': """*Sering2 peluk mama&enih Jgn kesel2 sm mama.*
+
+*belajar for you'r future.*
+
+*focus on school and ur life.*
+
+*NEVER TALK ABOUT UR SELF, TALK ABOUT THEM CONNECT AND ASK QUESTIONS FROM WHAT THEY TELL YOU.*
+
+*dont post everything you got bro just be mysterious or smth like before cf*""",
+        'px': """*Sering2 peluk mama & enih. Jgn kesel2 sm mama.*
 
 *belajar for you'r future.*
 
@@ -77,6 +97,11 @@ NOTES = [
         'k': 'besok-v1', 'f': 'Harian', 'col': 'orange',
         't': 'Besok & Rabu',
         'x': """[] Bsk bw mbl terus ajak aya athiya genta ahsan ke rumah ryu kalo dia blm masuk kalau udah masuk ya anterin aja balik ke rumahnya bareng dah yg mau bareng
+[] rabu hrs bw mobil sekalian anter aja yg mau dianter jgn pake muka netral
+[] Gym pull/push besok
+*selesai gym beres2 mandi sholat makan nanti aja tidur 8 jam bangun sung makan abis tu belajar*
+[] Jgn post ig & chat dia kecuali ga penting""",
+        'px': """[] Bsk bw mbl terus ajak aya athiya genta ahsan ke rumah ryu kalo dia blm masuk kalau udah masuk ya anterin aja balik ke rumahnya bareng dah yg mau bareng
 [] rabu hrs bw mobil sekalian anter aja yg mau dianter jgn pake muka netral
 [] Gym pull/push besok
 [] Jgn post ig & chat dia kecuali ga penting
@@ -128,7 +153,7 @@ def main():
     pre = 'window.AIO_DATA = '
     i = src.index(pre) + len(pre)
     data, end = json.JSONDecoder().raw_decode(src[i:])
-    data['noteSeed'] = {'key': 'notes-2026-12-01-v1', 'folders': FOLDERS, 'notes': NOTES}
+    data['noteSeed'] = {'key': 'notes-2026-12-01-v2', 'folders': FOLDERS, 'notes': NOTES}
     out = src[:src.index(pre)] + pre + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + src[i + end:]
     open(path, 'w', encoding='utf-8').write(out)
     print('%d notes in %d folders -> %s' % (len(NOTES), len(FOLDERS), path))
