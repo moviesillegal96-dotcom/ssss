@@ -166,6 +166,20 @@ function todoCard(when) {
     ${list.length ? list.map((t) => todoRow(t, when)).join('') : `<p class="muted small">${besok ? 'Belum ada. Catat sekarang biar besok nggak lupa.' : 'Belum ada. Apa yang harus beres malam ini?'}</p>`}
     <form class="add" data-form="todo" data-when="${when}"><input name="x" placeholder="${besok ? 'Tambah buat besok…' : 'Tambah buat malam ini…'}" autocomplete="off" enterkeyhint="done"><button aria-label="Tambah">＋</button></form></section>`;
 }
+/** To-dos set for a day after tomorrow. Without this they would sit in the app unseen until that day came round. */
+function laterCard() {
+  const after = ymd(addDays(new Date(), 1));
+  const list = S.todos.filter((t) => t.date > after).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  if (!list.length) return '';
+  const done = list.filter((t) => t.done).length;
+  let body = '', day = '';
+  for (const t of list) {
+    if (t.date !== day) { day = t.date; body += `<p class="datehead">${longDate(parseYmd(day))}</p>`; }
+    body += todoRow(t, 'nanti');
+  }
+  return `<section class="card"><header><h3>📆 Nanti</h3><span class="count${list.length && done === list.length ? ' full' : ''}">${done}/${list.length}</span></header>${body}</section>`;
+}
+
 function trashCard() { return ''; }   // the To-Do tab's "Baru dihapus" card: filled in by bin.js
 function overdueCard() {
   const list = todosOverdue();
@@ -308,7 +322,7 @@ VIEWS.todo = () => {
       const home = BLOCK_HOME[b.id], items = listItems(b), done = items.filter((i) => i.d).length;
       return `<button class="navrow" data-act="openSection" data-id="${esc(home.section.id)}" data-b="${esc(b.id)}"><span class="ico">${home.sheet.icon}</span><span class="grow"><b>${esc(titleCase(cleanTitle(home.title)))}</b><small>${esc(titleCase(home.sheet.title))}</small></span><span class="count${items.length && done === items.length ? ' full' : ''}">${done}/${items.length}</span></button>`;
     }).join('')}</div>` : '<div class="card empty">Belum ada list.</div>';
-  } else body = overdueCard() + todoCard('malam') + todoCard('besok') + trashCard();
+  } else body = overdueCard() + todoCard('malam') + todoCard('besok') + laterCard() + trashCard();
   return `<div class="title"><h1><span class="picon">✅</span>To-Do</h1></div>
     <div class="seg wide">${segs.map(([k, l]) => `<button class="${seg === k ? 'on' : ''}" data-act="todoSeg" data-k="${k}">${l}</button>`).join('')}</div>
     ${body}`;
