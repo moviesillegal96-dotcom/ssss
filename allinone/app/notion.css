@@ -367,7 +367,13 @@ body[data-page="more"] { --pcover: var(--cv-more); }
 .nt-title::placeholder { color: color-mix(in srgb, var(--muted) 65%, transparent); }
 .nt-title.read { font-size: 26px; overflow-wrap: anywhere; }
 .nt-meta { font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
-.nt-body { display: block; width: 100%; min-height: 240px; border: 0; background: none; padding: 0; outline: none; resize: none; font: 16px/1.6 var(--body); color: var(--ink); overflow: hidden; }
+/* The writing box grows with the note, but never past what is on screen: after that it scrolls inside itself, so
+ * the page stays where it is while you write and you can still scroll back up through what you wrote.
+ * dvh follows the keyboard (the activity is adjustResize); vh is the fallback where dvh is not understood. */
+.nt-body { display: block; width: 100%; min-height: 240px; border: 0; background: none; padding: 0; outline: none; resize: none; font: 16px/1.6 var(--body); color: var(--ink);
+  max-height: max(240px, calc(100vh - 290px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  max-height: max(240px, calc(100dvh - 290px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  overflow-y: auto; overscroll-behavior: contain; }
 .nt-read p { margin: 0 0 2px; line-height: 1.6; overflow-wrap: anywhere; }
 .nt-read p.sp { height: 10px; }
 .nt-cb { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; line-height: 1.5; }

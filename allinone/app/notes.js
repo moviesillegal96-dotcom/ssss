@@ -478,10 +478,13 @@
    * and the browser pull the scroll up, so the scroll is put back before anything is drawn. */
   function fit(t) {
     if (!t) return;
-    const y = window.scrollY, want = t.style.height;
+    const cap = parseFloat(getComputedStyle(t).maxHeight) || Infinity;
+    if (t.offsetHeight >= cap && t.scrollHeight > cap) return;   // already as tall as it may be: it scrolls inside now
+    const y = window.scrollY, keep = t.scrollTop, want = t.style.height;
     t.style.height = 'auto';
     const h = Math.max(240, t.scrollHeight) + 'px';
     t.style.height = h;
+    t.scrollTop = keep;
     if (want !== h || window.scrollY !== y) window.scrollTo(window.scrollX, y);
   }
 
