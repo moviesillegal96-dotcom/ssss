@@ -250,7 +250,7 @@ public class MainActivity extends Activity {
                 public void run() {
                     try {
                         Uri u = Uri.parse(uri);
-                        Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime == null || mime.isEmpty() ? "*/*" : mime)
+                        Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, Docs.openType(mime))
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                         startActivity(i);
                     } catch (ActivityNotFoundException e) {
@@ -326,8 +326,9 @@ public class MainActivity extends Activity {
             else callJs("window.onFileSaved && window.onFileSaved(false)");
         } else if (requestCode == REQ_PICK_FILE && uri != null) {
             readFile(uri);
-        } else if (requestCode == REQ_PICK_DOC && uri != null) {
-            takeDoc(uri);
+        } else if (requestCode == REQ_PICK_DOC) {
+            if (uri != null) takeDoc(uri);
+            else callJs("window.onDocPicked && window.onDocPicked(" + JSONObject.quote(Docs.nothingPicked()) + ")");
         }
     }
 
@@ -342,20 +343,15 @@ public class MainActivity extends Activity {
         try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (c != null && c.moveToFirst() && !c.isNull(0)) name = c.getString(0);
         } catch (Exception ignored) {
+            // Some providers answer no query at all; the address still gives something to call the file.
         }
-        if (name == null) {
-            String last = uri.getLastPathSegment();
-            name = last == null ? "File" : last.substring(last.lastIndexOf('/') + 1);
-        }
-        String mime = getContentResolver().getType(uri);
+        String mime = null;
         try {
-            JSONObject o = new JSONObject();
-            o.put("u", uri.toString());
-            o.put("n", name);
-            o.put("m", mime == null ? "" : mime);
-            callJs("window.onDocPicked && window.onDocPicked(" + JSONObject.quote(o.toString()) + ")");
-        } catch (JSONException ignored) {
+            mime = getContentResolver().getType(uri);
+        } catch (Exception ignored) {
         }
+        String json = Docs.picked(uri.toString(), name, mime);
+        callJs("window.onDocPicked && window.onDocPicked(" + JSONObject.quote(json) + ")");
     }
 
     private void toastJs(String msg) {

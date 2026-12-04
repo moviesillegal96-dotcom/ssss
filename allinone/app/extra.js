@@ -3,10 +3,20 @@
  * Nothing in the app points here: no tab, no menu row, no card, no notification, and nothing is written next to it
  * that says what it counts. It opens only by tapping the date line on Hari ini five times within three seconds, and
  * then only with the right PIN. The first time, that tap sets the PIN. Its data sits in S.tm and travels with the
- * backup. The PIN cannot be recovered: "lupa" wipes this one section and nothing else. */
+ * backup.
+ *
+ * Forgetting the PIN used to mean losing the count for good, so there are two ways back, both of which still ask
+ * for something only its owner has: a recovery code, shown once when the PIN is made and kept in S.tm as a hash;
+ * and, for a section deleted by mistake, 30 days in S.tmx where the old PIN or that code brings it back. Neither
+ * shows anywhere else in the app. */
 'use strict';
 (() => {
   const D = () => (S.tm = S.tm || null);
+  const old = () => (S.tmx && S.tmx.at > Date.now() - 30 * 864e5 ? S.tmx : null);
+  const CODE_ABC = 'ACDEFGHJKLMNPQRTUVWXY34679';          // no letters or digits that read as each other
+  const makeCode = () => Array.from({ length: 14 }, (_, i) => (i === 4 || i === 9 ? '-' : CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)])).join('');
+  const tidy = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const codeOk = (d, v) => !!(d && d.rc && tidy(v).length >= 8 && A1O.sha256(d.s + '|code|' + tidy(v)) === d.rc);
   const P = { taps: [], entry: '', set1: '', mode: '', tries: 0, wait: 0 };
   const ico = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const XI = {
@@ -45,7 +55,8 @@
       <p class="xlab">${label}</p>${sub ? `<p class="xsub">${sub}</p>` : ''}
       <div class="xdots${P.shake ? ' shake' : ''}">${Array.from({ length: len }, (_, i) => `<i class="${i < dots ? 'on' : ''}"></i>`).join('')}</div>
       ${left ? `<p class="xsub">Tunggu ${left} detik</p>` : `<div class="xkeys">${keys.map((k) => (k ? `<button data-act="xKey" data-k="${k}">${k}</button>` : '<span></span>')).join('')}</div>`}
-      ${P.mode === 'ask' ? '<button class="link xforgot" data-act="xForgot">Lupa</button>' : ''}</div>`;
+      ${P.mode === 'ask' ? '<button class="link xforgot" data-act="xForgot">Lupa</button>' : ''}
+      ${P.mode === 'make' && !P.keep && old() ? '<button class="link xforgot" data-act="xRestore">Balikin yang dihapus</button>' : ''}</div>`;
   }
   VIEWS.x = () => {
     if (!P.mode && !(D() && D().h)) P.mode = 'make';     // nothing set up (or just wiped): ask for a new PIN
@@ -64,6 +75,7 @@
           <div><b>${(d.log || []).length}</b><small>Percobaan</small></div>
           <div><b>${d.t0 ? shortDate(new Date(d.t0)) : '–'}</b><small>Mulai</small></div>
         </div>
+        ${d.rc ? '' : '<button class="xnudge" data-act="xNewCode">Belum ada kode pemulihan — bikin sekarang biar PIN nggak bisa ngunci kamu sendiri</button>'}
         <button class="btn wide xreset" data-act="xReset">Mulai lagi dari sekarang</button>
         ${log.length ? `<h2 class="sec">Sebelumnya</h2><div class="card">${log.slice(0, 20).map((r) => `<div class="rowline"><div class="grow"><b>${dayLabel(r.b - r.a)}</b><small>${shortDate(new Date(r.a))} – ${shortDate(new Date(r.b))}</small></div></div>`).join('')}</div>` : ''}
       </div>`;
@@ -99,10 +111,12 @@
     if (P.mode === 'again') {
       if (v !== P.set1) { P.mode = 'make'; P.set1 = ''; return wrong('PIN-nya beda, coba lagi'); }
       const salt = 'x' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-      const old = P.keep && D() ? D() : null;          // changing the PIN keeps the count; only the hash changes
-      S.tm = { s: salt, h: A1O.sha256(salt + '|' + v), t0: old ? old.t0 : Date.now(), best: old ? old.best : 0, log: old ? old.log : [] };
+      const was = P.keep && D() ? D() : null;          // changing the PIN keeps the count; only the hash changes
+      const code = makeCode();
+      S.tm = { s: salt, h: A1O.sha256(salt + '|' + v), rc: A1O.sha256(salt + '|code|' + tidy(code)),
+        t0: was ? was.t0 : Date.now(), best: was ? was.best : 0, log: was ? was.log : [] };
       P.keep = false; P.mode = ''; save({ sync: false }); render();
-      return toast(old ? 'PIN diganti' : 'Siap. Lima ketukan di tanggal Hari ini buat balik ke sini.');
+      return showCode(code, !was);
     }
     if (A1O.sha256(D().s + '|' + v) !== D().h) return wrong();
     P.tries = 0; P.mode = ''; render();
@@ -115,6 +129,23 @@
     setTimeout(() => { P.shake = false; render(); }, 420);
     if (msg) toast(msg);
   }
+  /** The recovery code, shown the one time it exists in plain text. */
+  function showCode(code, first) {
+    openSheet(`<h2>Kode pemulihan</h2>
+      <p class="muted" style="margin-bottom:10px">${first ? 'PIN-nya kesimpan.' : 'PIN-nya diganti.'} Simpan kode ini di tempat lain — ini satu-satunya jalan masuk kalau PIN-nya kelupaan. Cuma muncul sekali.</p>
+      <p class="xcode">${esc(code)}</p>
+      <div class="btnrow"><button class="btn wide" data-act="xCodeCopy" data-c="${esc(code)}">Salin kode</button><button class="btn ghost wide" data-act="closeSheet">Udah disimpan</button></div>
+      ${first ? '<p class="muted small" style="margin-top:12px">Balik ke sini: ketuk tanggal di Hari ini lima kali.</p>' : ''}`);
+  }
+  ACT.xCodeCopy = (b) => A1O.copyText(b.dataset.c, 'Kode pemulihan');
+  ACT.xNewCode = () => {
+    const d = D();
+    if (!d) return;
+    const code = makeCode();
+    d.rc = A1O.sha256(d.s + '|code|' + tidy(code));
+    save({ sync: false }); closeSheet(); showCode(code, false);
+  };
+
   ACT.xBack = () => { clearInterval(tick); tick = null; P.mode = ''; P.entry = ''; back(); };
 
   /* ---------- reset, change PIN, wipe ---------- */
@@ -133,7 +164,8 @@
     openSheet(`<h2>Pengaturan</h2>
       <div class="field"><label>Waktu mulai</label><input type="datetime-local" id="xStart" value="${new Date(d.t0 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}"></div>
       <div class="btnrow" style="margin-bottom:14px"><button class="btn wide" data-act="xSetStart">Simpan waktu mulai</button></div>
-      <button class="navrow" data-act="xNewPin"><span class="ico">🔑</span><span class="grow"><b>Ganti PIN</b></span></button>
+      <button class="navrow" data-act="xNewPin"><span class="ico">🔑</span><span class="grow"><b>Ganti PIN</b><small>Kode pemulihan baru juga</small></span></button>
+      <button class="navrow" data-act="xNewCode"><span class="ico">🧾</span><span class="grow"><b>Kode pemulihan baru</b><small>${d.rc ? 'Yang lama nggak kepake lagi' : 'Belum punya — bikin sekarang'}</small></span></button>
       <button class="navrow" data-act="xWipe"><span class="ico">🗑️</span><span class="grow"><b>Hapus bagian ini</b><small>Semua angka di sini hilang, nggak bisa dibalikin</small></span></button>`);
   };
   ACT.xSetStart = () => {
@@ -145,12 +177,44 @@
   };
   ACT.xNewPin = () => { closeSheet(); P.mode = 'make'; P.entry = ''; P.set1 = ''; P.keep = true; render(); };
   ACT.xWipe = (b) => {
-    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.querySelector('b').textContent = 'Pencet lagi buat hapus'; return; }
-    S.tm = null; P.mode = ''; closeSheet(); saveNow(); back();
+    if (b.dataset.sure !== '1') {
+      b.dataset.sure = '1';
+      const t = b.querySelector('b');
+      if (t) t.textContent = 'Pencet lagi buat hapus'; else b.textContent = 'Pencet lagi buat hapus';
+      return;
+    }
+    if (D()) S.tmx = { at: Date.now(), d: D() };      // 30 days within reach of this screen, and nowhere else
+    S.tm = null; P.mode = ''; P.entry = ''; closeSheet(); saveNow(); back();
+    toast('Dihapus — masih bisa dibalikin 30 hari dari sini');
+  };
+  ACT.xRestore = () => {
+    const o = old();
+    if (!o) return closeSheet();
+    openSheet(`<h2>Balikin yang dihapus</h2><p class="muted" style="margin-bottom:10px">Dihapus ${esc(when(o.at))}. Masukin PIN lamanya atau kode pemulihannya.</p>
+      <form data-form="xBack"><div class="field"><input name="v" placeholder="PIN atau kode" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+      <p class="noc small" id="xBackErr" hidden style="margin-bottom:8px">Nggak cocok.</p><button class="btn wide">Balikin</button></form>`);
+  };
+  FORMS.xBack = (f) => {
+    const o = old(), v = f.elements.v.value;
+    if (!o) return closeSheet();
+    const d = o.d;
+    if (A1O.sha256(d.s + '|' + v) !== d.h && !codeOk(d, v)) { const e = $('#xBackErr'); if (e) e.hidden = false; if (navigator.vibrate) navigator.vibrate(120); return; }
+    S.tm = d; S.tmx = null; P.mode = ''; closeSheet(); save({ sync: false }); render(); toast('Dibalikin');
   };
   ACT.xForgot = () => {
-    openSheet(`<h2>Lupa PIN</h2><p class="muted" style="margin-bottom:14px">PIN-nya nggak bisa dilihat atau dibalikin. Satu-satunya jalan: hapus bagian ini dan mulai dari nol. Bagian lain di aplikasi nggak kena.</p>
+    const d = D();
+    openSheet(`<h2>Lupa PIN</h2>
+      ${d && d.rc ? `<p class="muted" style="margin-bottom:10px">Masukin kode pemulihan yang dikasih waktu PIN-nya dibikin. Hitungannya tetap utuh.</p>
+        <form data-form="xCode"><div class="field"><input name="c" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+        <p class="noc small" id="xCodeErr" hidden style="margin-bottom:8px">Kodenya salah.</p><button class="btn wide">Buka & bikin PIN baru</button></form>
+        <p class="muted small" style="margin:14px 0 8px">Kodenya ikut hilang juga?</p>`
+      : '<p class="muted" style="margin-bottom:12px">Versi lama belum punya kode pemulihan, jadi PIN-nya nggak bisa dibalikin.</p>'}
       <div class="btnrow"><button class="btn danger wide" data-act="xWipe">Hapus & mulai dari nol</button><button class="btn ghost wide" data-act="closeSheet">Batal</button></div>`);
+  };
+  FORMS.xCode = (f) => {
+    if (!codeOk(D(), f.elements.c.value)) { const e = $('#xCodeErr'); if (e) e.hidden = false; if (navigator.vibrate) navigator.vibrate(120); return; }
+    P.keep = true; P.mode = 'make'; P.entry = ''; P.set1 = ''; P.tries = 0;
+    closeSheet(); render(); toast('Kodenya cocok — bikin PIN baru');
   };
 
 })();

@@ -1,0 +1,94 @@
+package com.allinone.app;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * The part of attaching a file that is plain logic: what the file is called, what the page is told, and what type
+ * it is opened with. It holds no Android class on purpose, so android/check can run it on a desktop JDK — the rest
+ * of attaching (the picker, the lasting permission, the view intent) only a real phone can exercise.
+ */
+final class Docs {
+    private Docs() {
+    }
+
+    /** The name to show: what the file app gave, else the tail of the address, else a plain word. */
+    static String name(String given, String uri) {
+        String n = given == null ? "" : given.trim();
+        if (!n.isEmpty()) return cut(n);
+        String tail = tail(uri);
+        return tail.isEmpty() ? "File" : cut(tail);
+    }
+
+    /** What is handed to the page once a file is picked. */
+    static String picked(String uri, String name, String mime) {
+        try {
+            return new JSONObject().put("u", uri == null ? "" : uri).put("n", name(name, uri))
+                    .put("m", mime == null ? "" : mime).toString();
+        } catch (JSONException e) {
+            return "{\"u\":\"\",\"n\":\"File\",\"m\":\"\"}";
+        }
+    }
+
+    /** What is handed to the page when the picker came back empty, so it can say so instead of looking stuck. */
+    static String nothingPicked() {
+        try {
+            return new JSONObject().put("cancel", true).toString();
+        } catch (JSONException e) {
+            return "{\"cancel\":true}";
+        }
+    }
+
+    /** The type to open a file with: what Android knows about it, or anything at all. */
+    static String openType(String mime) {
+        return mime == null || mime.trim().isEmpty() ? "*/*" : mime.trim();
+    }
+
+    /** The last part of a content or file address, with its %XX escapes read back. */
+    private static String tail(String uri) {
+        if (uri == null) return "";
+        String s = uri;
+        int q = s.indexOf('?');
+        if (q >= 0) s = s.substring(0, q);
+        int h = s.indexOf('#');
+        if (h >= 0) s = s.substring(0, h);
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        int slash = s.lastIndexOf('/');
+        if (slash >= 0) s = s.substring(slash + 1);
+        s = unescape(s);
+        int colon = s.lastIndexOf(':');
+        if (colon >= 0 && colon < s.length() - 1) s = s.substring(colon + 1);
+        return s.trim();
+    }
+
+    private static String unescape(String s) {
+        if (s.indexOf('%') < 0) return s;
+        StringBuilder out = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '%' && i + 2 < s.length()) {
+                int v = hex(s.charAt(i + 1)) * 16 + hex(s.charAt(i + 2));
+                if (v >= 32 && v < 127) {
+                    out.append((char) v);
+                    i += 2;
+                    continue;
+                }
+            }
+            out.append(c);
+        }
+        return out.toString();
+    }
+
+    private static int hex(char c) {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+    }
+
+    /** Keeps a name to one line and a sane length, so a strange one cannot wreck the row it sits in. */
+    private static String cut(String s) {
+        String one = s.replace('\n', ' ').replace('\r', ' ').replace('\t', ' ').trim();
+        return one.length() > 80 ? one.substring(0, 79) + "…" : one;
+    }
+}

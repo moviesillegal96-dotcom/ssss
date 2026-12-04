@@ -342,25 +342,34 @@
     return true;
   } };
   ACT.ntFile = () => {
-    if (BRIDGE && BRIDGE.aioPickDoc) { UI.nt.fileFor = (cur() || {}).id; return BRIDGE.aioPickDoc(); }
+    if (BRIDGE && BRIDGE.aioPickDoc) {
+      UI.nt.fileFor = (cur() || {}).id;
+      try { BRIDGE.aioPickDoc(); } catch (e) { toast('Pemilih file nggak kebuka di HP ini'); }
+      return;
+    }
     openSheet(`<h2>Lampirin file</h2><p class="muted" style="margin-bottom:12px">Nempelin file (PDF, Word, Excel) cuma jalan di aplikasi Android A1O. Di browser, tempel <b>link</b>-nya aja di isi catatan — link apa pun bisa diketuk, termasuk Google Drive dan link dari Claude.</p>
       <div class="btnrow"><button class="btn ghost wide" data-act="closeSheet">Oke</button></div>`);
   };
-  /** The Android side answers here after the file picker. */
+  /** The Android side answers here after the file picker, whether something was picked or not. */
   window.onDocPicked = (json) => {
     let f;
     try { f = JSON.parse(json); } catch (e) { return toast('File gagal dibaca'); }
+    if (!f || f.cancel) return toast('Nggak ada file yang dipilih');
     const n = note(UI.nt.fileFor) || cur();
-    if (!n || !f || !f.u) return;
+    if (!n) return toast('Catatannya keburu ditutup — buka lagi terus coba lagi');
+    if (!f.u) return toast('File-nya nggak kebaca, coba pilih dari folder lain');
+    if ((n.fl || []).some((x) => x.u === f.u)) return toast('File itu udah dilampirin');
     (n.fl = n.fl || []).push({ u: f.u, n: f.n || 'File', m: f.m || '' });
-    touch(n); render(); toast('File dilampirin');
+    touch(n);
+    if (!UI.stack.some((v) => v.v === 'note' && v.id === n.id)) go({ v: 'note', id: n.id }); else render();
+    toast('File dilampirin: ' + (f.n || 'File'));
   };
   ACT.ntFileOpen = (b, ev) => {
     if (ev && ev.target.closest('[data-act="ntFileDel"]')) return;
     const n = cur(), f = n && (n.fl || [])[Number(b.dataset.i)];
     if (!f) return;
-    if (BRIDGE && BRIDGE.aioOpenDoc) BRIDGE.aioOpenDoc(f.u, f.m || '');
-    else toast('File cuma bisa dibuka di aplikasi Android');
+    if (!BRIDGE || !BRIDGE.aioOpenDoc) return toast('File cuma bisa dibuka di aplikasi Android');
+    try { BRIDGE.aioOpenDoc(f.u, f.m || ''); } catch (e) { toast('File-nya nggak bisa dibuka'); }
   };
   ACT.ntFileDel = (b, ev) => {
     if (ev) ev.stopPropagation();
