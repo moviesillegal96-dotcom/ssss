@@ -473,6 +473,18 @@
   };
   ACT.ntFoldSet = (b) => { const n = cur(); if (!n) return; n.fold = b.dataset.id; touch(n); closeSheet(); render(); };
 
+  /* ---------- the writing box ---------- */
+  /** Grows the box to the whole note. Measuring needs the height let go for a moment, which makes the page shorter
+   * and the browser pull the scroll up, so the scroll is put back before anything is drawn. */
+  function fit(t) {
+    if (!t) return;
+    const y = window.scrollY, want = t.style.height;
+    t.style.height = 'auto';
+    const h = Math.max(240, t.scrollHeight) + 'px';
+    t.style.height = h;
+    if (want !== h || window.scrollY !== y) window.scrollTo(window.scrollX, y);
+  }
+
   /* ---------- typing ---------- */
   document.addEventListener('input', (e) => {
     const d = e.target.dataset || {};
@@ -483,7 +495,7 @@
     if (d.input === 'ntbody') {
       n.x = e.target.value; touch(n);
       const c = $('.nt-chars'); if (c) c.textContent = e.target.value.length + ' huruf';
-      e.target.style.height = 'auto'; e.target.style.height = Math.max(240, e.target.scrollHeight) + 'px';
+      fit(e.target);
     }
   });
   document.addEventListener('paste', (e) => {
@@ -496,6 +508,8 @@
 
   /* ---------- Hari ini: the Referensi card ---------- */
   window.Notes = {
+    /** Called at the end of every render: the box always shows the whole note, from the moment it opens. */
+    afterRender() { fit($('.nt-body')); },
     /** Notes marked "Tampilin di Hari ini", with their tick-boxes ready to use. */
     homeCard() {
       rollAll();
