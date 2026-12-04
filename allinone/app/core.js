@@ -101,6 +101,18 @@ function loadState() {
   const seenTodo = (S.todoSeen = S.todoSeen || []);
   let seeded = false;
   for (const t of DATA.addTodos || []) if (!seenTodo.includes(t.key)) { seenTodo.push(t.key); S.todos.push({ id: 'u' + (S.nid++), x: t.x, date: t.date, slot: t.slot || 'malam', done: 0 }); }
+  // A later build can take back to-dos an earlier one added, to put a better-grouped version in their place.
+  // Only a to-do still exactly as it was shipped, and not yet ticked, steps aside; it goes to Baru dihapus.
+  const DT = DATA.dropTodos;
+  if (DT && DT.key && !seenTodo.includes(DT.key)) {
+    seenTodo.push(DT.key);
+    for (const d of DT.todos || []) {
+      const i = S.todos.findIndex((t) => t.date === d.date && t.slot === d.slot && t.x === d.x && !t.done);
+      if (i >= 0) { const [t] = S.todos.splice(i, 1); trashPut('todo', t, t.x, 'To-do · digabung jadi satu agenda'); }
+    }
+    seeded = true;
+  }
+
   // Notes shipped with an update: each one goes in once, even on a phone that already has notes.
   const NS = DATA.noteSeed;
   if (NS && NS.key && !seenTodo.includes(NS.key)) {
