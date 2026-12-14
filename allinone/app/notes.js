@@ -178,7 +178,10 @@
     rollDay(n);
     const ed = UI.nt.edit;
     const bx = boxes(n), done = bx.filter((l) => l.c).length;
-    const files = (n.fl || []).map((f, i) => `<button class="nt-file" data-act="ntFileOpen" data-i="${i}">${NI.doc}<span class="grow">${esc(f.n || 'File')}${f.k || f.size ? `<small>${f.k ? 'disimpan di aplikasi' : 'cuma link ke file aslinya'}${f.size ? ' · ' + fileSize(f.size) : ''}</small>` : ''}</span>${ed ? `<i data-act="ntFileDel" data-i="${i}">✕</i>` : ''}</button>`).join('');
+    const files = (n.fl || []).map((f, i) => `<button class="nt-file${f.t ? ' withpic' : ''}" data-act="ntFileOpen" data-i="${i}">
+      ${f.t ? `<img class="nt-fpic" src="/thumb/${esc(f.k)}" alt="" loading="lazy" onerror="this.remove()">` : NI.doc}
+      <span class="grow">${esc(f.n || 'File')}${f.k || f.size ? `<small>${f.k ? 'disimpan di aplikasi' : 'cuma link ke file aslinya'}${f.size ? ' · ' + fileSize(f.size) : ''}</small>` : ''}</span>
+      ${ed ? `<i data-act="ntFileDel" data-i="${i}">✕</i>` : ''}</button>`).join('');
     const photos = (n.ph || []).filter((p) => S.photos && S.photos[p])
       .map((p, i) => `<span class="nt-ph"><img src="${S.photos[p]}" alt="" data-act="photoView" data-id="${esc(p)}">${ed ? `<i data-act="ntPhDel" data-i="${i}">✕</i>` : ''}</span>`).join('');
     const body = ed
@@ -364,6 +367,7 @@
     const rec = { u: f.u, n: f.n || 'File', m: f.m || '' };
     if (f.k) rec.k = f.k;
     if (f.size) rec.size = f.size;
+    if (f.t) rec.t = 1;
     (n.fl = n.fl || []).push(rec);
     touch(n);
     if (!UI.stack.some((v) => v.v === 'note' && v.id === n.id)) go({ v: 'note', id: n.id }); else render();

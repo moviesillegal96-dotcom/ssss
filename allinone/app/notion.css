@@ -456,3 +456,11 @@ body[data-page="more"] { --pcover: var(--cv-more); }
 .xnudge { display: block; width: 100%; text-align: left; background: var(--b-yellow); color: var(--ink); border-radius: 8px; padding: 11px 13px; font-size: 13px; line-height: 1.45; margin-bottom: 12px; }
 /* a to-do that holds a whole list: the fold-open button beside it */
 .it .nb.more { background: var(--soft); border-color: transparent; color: var(--muted); font-weight: 600; padding: 0 7px; }
+/* the little picture of an attachment, so a note shows what the file is without opening it */
+.nt-file { align-items: flex-start; }
+.nt-file.withpic { padding: 8px 10px; }
+.nt-fpic { width: 64px; height: 64px; object-fit: cover; border-radius: 4px; flex: none; background: var(--soft); border: 1px solid var(--line); }
+/* the name may wrap to two lines; what it is sits under it, not run on from it */
+.nt-file .grow { white-space: normal; overflow: visible; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; padding-top: 2px; }
+.nt-file .grow small { display: block; -webkit-line-clamp: 1; color: var(--muted); font-size: 12px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-file.withpic .grow { -webkit-line-clamp: 3; padding-top: 4px; }

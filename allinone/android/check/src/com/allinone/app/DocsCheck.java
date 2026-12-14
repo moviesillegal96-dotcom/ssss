@@ -61,6 +61,11 @@ public class DocsCheck {
         ok("an unknown size is left out", !new JSONObject(Docs.picked("content://x/9", "a.pdf", "", null, -1)).has("size"));
         ok("a copy of nothing is still left out", !new JSONObject(Docs.picked("content://x/9", "a.pdf", "", "", 5)).has("k"));
 
+        // A picture of the file is named only where there is both a copy and a picture of it.
+        ok("a picture is flagged", new JSONObject(Docs.picked("content://x/9", "a.pdf", "application/pdf", "ab12", 10, true)).optInt("t") == 1);
+        ok("no picture, no flag", !new JSONObject(Docs.picked("content://x/9", "a.pdf", "application/pdf", "ab12", 10, false)).has("t"));
+        ok("a picture without a copy is not claimed", !new JSONObject(Docs.picked("content://x/9", "a.pdf", "application/pdf", null, 10, true)).has("t"));
+
         // A picker that came back empty says so, so the page does not sit waiting.
         ok("an empty pick is reported", new JSONObject(Docs.nothingPicked()).optBoolean("cancel"));
 

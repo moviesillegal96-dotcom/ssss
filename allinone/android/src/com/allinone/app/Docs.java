@@ -25,11 +25,17 @@ final class Docs {
      * is, plus the id of A1O's own copy when one could be made, and how big it is.
      */
     static String picked(String uri, String name, String mime, String kept, long size) {
+        return picked(uri, name, mime, kept, size, false);
+    }
+
+    /** As above, and `t` when there is a little picture of it to show in the note. */
+    static String picked(String uri, String name, String mime, String kept, long size, boolean thumb) {
         try {
             JSONObject o = new JSONObject().put("u", uri == null ? "" : uri).put("n", name(name, uri))
                     .put("m", mime == null ? "" : mime);
             if (kept != null && !kept.isEmpty()) o.put("k", kept);
             if (size >= 0) o.put("size", size);
+            if (thumb && kept != null && !kept.isEmpty()) o.put("t", 1);
             return o.toString();
         } catch (JSONException e) {
             return "{\"u\":\"\",\"n\":\"File\",\"m\":\"\"}";

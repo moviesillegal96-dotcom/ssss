@@ -23,6 +23,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -101,6 +103,20 @@ public class MainActivity extends Activity {
             if (path == null || path.equals("/") || path.isEmpty()) path = "/index.html";
             Map<String, String> headers = new HashMap<>();
             headers.put("Cache-Control", "no-cache");
+            // An attachment and its little picture are served from the page's own address, so a note can simply
+            // put one in an <img>. Nothing else on the phone is reachable this way: only ids we wrote ourselves.
+            if (path.startsWith("/att/") || path.startsWith("/thumb/")) {
+                boolean small = path.startsWith("/thumb/");
+                String id = path.substring(path.lastIndexOf('/') + 1);
+                File f = small ? Thumbs.file(MainActivity.this, id) : Attachments.file(MainActivity.this, id);
+                if (f == null || !f.isFile()) return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", headers, null);
+                try {
+                    String m = small ? "image/jpeg" : Docs.openType(Attachments.about(MainActivity.this, id)[1]);
+                    return new WebResourceResponse(m, null, 200, "OK", headers, new FileInputStream(f));
+                } catch (IOException e) {
+                    return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", headers, null);
+                }
+            }
             try {
                 InputStream in = getAssets().open(path.substring(1));
                 String mime = mimeType(path);
@@ -386,7 +402,8 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
             // Unreadable: the page is still told about the file, it just has to open it where it lives.
         }
-        String json = Docs.picked(uri.toString(), name, mime, kept, size);
+        boolean thumb = kept != null && Thumbs.make(this, kept, mime);
+        String json = Docs.picked(uri.toString(), name, mime, kept, size, thumb);
         callJs("window.onDocPicked && window.onDocPicked(" + JSONObject.quote(json) + ")");
     }
 
