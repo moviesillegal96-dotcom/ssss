@@ -22,12 +22,11 @@ const ICON = {
   todo: svg('<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2.2M3.5 12l1 1 2-2.2M3.5 18l1 1 2-2.2"/>'),
   lib: svg('<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>'),
   more: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
-  money: svg('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18M16 15h2"/>'),
   notes: svg('<path d="M5 3.5h9.5L19 8v12.5H5z"/><path d="M14 3.5V8h5M8.5 12.5h6M8.5 16h3.5"/>'),
   back: svg('<path d="m14.5 5-7 7 7 7"/>'),
   search: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),
 };
-const TABS = [['today', 'Hari ini', ICON.today], ['cal', 'Kalender', ICON.cal], ['todo', 'To-Do', ICON.todo], ['notes', 'Catatan', ICON.notes], ['lib', 'All in 1', ICON.lib], ['more', 'Lainnya', ICON.more], ['money', 'Uang', ICON.money]];
+const TABS = [['today', 'Hari ini', ICON.today], ['cal', 'Kalender', ICON.cal], ['todo', 'To-Do', ICON.todo], ['notes', 'Catatan', ICON.notes], ['lib', 'All in 1', ICON.lib], ['more', 'Lainnya', ICON.more]];
 
 const SECTIONS = {};
 for (const sheet of DATA.sheets) for (const section of sheet.sections) SECTIONS[section.id] = { sheet, section };
@@ -51,13 +50,15 @@ function applyTheme() {
 }
 
 function render() {
-  const top = UI.stack[UI.stack.length - 1];
+  let top = UI.stack[UI.stack.length - 1];
+  // A screen that no longer exists (an older build's tab, say) must not leave a blank app.
+  if (top && !VIEWS[top.v]) { UI.stack = []; UI.scroll = []; top = null; }
+  if (!VIEWS[UI.tab]) UI.tab = 'today';
   const view = top || { v: UI.tab };
   document.body.dataset.page = view.v;
   $('#view').innerHTML = VIEWS[view.v](view);
   $('#tabs').innerHTML = `<div class="in">${TABS.map(([id, label, icon]) => `<button class="${!top && UI.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}"><span class="pill">${icon}</span>${label}</button>`).join('')}</div>`;
   if (window.Notes) Notes.afterRender();
-  if (window.Money) Money.afterRender();
   const fab = $('#qafab'); if (fab) fab.hidden = UI.tab === 'notes' || !!(top && /^(paste|manage|note|x)$/.test(top.v));
   if (view.focus != null) {
     const el = document.getElementById('b' + view.focus);
@@ -69,7 +70,6 @@ function go(view) { const jump = view.focus != null; UI.scroll.push(window.scrol
 function back() {
   if (!$('#sheet').hidden) { closeSheet(); return true; }
   if (!UI.stack.length && UI.tab === 'todo' && UI.dl.editId) { dlReset(); render(); return true; }
-  if (!UI.stack.length && UI.tab === 'money' && window.Money && Money.back()) return true;
   if (UI.stack.length) { UI.stack.pop(); render(); window.scrollTo(0, UI.scroll.pop() || 0); return true; }
   if (UI.tab !== 'today') { UI.tab = 'today'; render(); window.scrollTo(0, 0); return true; }
   return false;
@@ -270,7 +270,6 @@ VIEWS.today = () => {
     ${window.Notes ? Notes.homeCard() : ''}
     ${picksCard()}
     ${reminderCard()}
-    ${Money.todayCard()}
     ${overdueCard()}
     ${deadlineCard()}
     <div class="duo">${todoCard('malam')}${todoCard('besok')}</div>
@@ -305,7 +304,6 @@ VIEWS.cal = () => {
     ${grid}
     <h2 class="sec"><span class="grow">${longDate(sel)}</span><span class="count${cnt.total && done === cnt.total ? ' full' : ''}">${done}/${cnt.total}</span><button class="link" data-act="addTask" data-date="${c.sel}">＋ Jadwal</button></h2>
     ${(() => { const due = dlOpen().filter((n) => n.due === c.sel); return due.length ? `<section class="card"><header><h3>⏰ Deadline</h3><span class="count">${due.length}</span></header>${due.map((n) => dlRow(n, { compact: true })).join('')}</section>` : ''; })()}
-    ${Money.dayCard(c.sel)}
     ${todos.length ? `<section class="card"><header><h3>📝 To-do</h3></header>${todos.map((t) => todoRow(t, c.sel === todayStr() ? 'malam' : 'besok')).join('')}</section>` : ''}
     ${timeline(c.sel, items, c.sel === todayStr())}`;
 };
@@ -335,7 +333,6 @@ function blockLines(b) {
     case 'ul': case 'check': return listItems(b).map((i) => i.x + (i.n ? ' — ' + i.n : ''));
     case 'grid': return b.items.map((i) => i.x);
     case 'grades': return b.subjects;
-    case 'ledger': return ['Saldo & transaksi (tab Uang)'];
     case 'table': return b.rows.map((r) => (Array.isArray(r) ? r.filter(Boolean).join(' · ') : r.g));
     default: return [];
   }
@@ -415,7 +412,6 @@ function renderBlock(b) {
     case 'check': return b.daily ? taskBlock(b) : checkBlock(b);
     case 'grid': return taskBlock(b);
     case 'grades': return gradesBlock(b);
-    case 'ledger': return Money.summaryCard();
     case 'table': return b.days ? dayTable(b) : tableBlock(b);
     default: return '';
   }
@@ -835,7 +831,7 @@ ACT.importData = () => {
 ACT.reseed = () => openSheet(`<h2>Reset jadwal ke awal?</h2><p class="muted" style="margin-bottom:14px">Jadwal rutin dikembalikan seperti waktu A1O pertama dipasang. Jadwal yang kamu tambah sendiri dan semua centang tetap ada.</p><div class="btnrow"><button class="btn wide" data-act="reseedYes">Ya, reset</button><button class="btn ghost wide" data-act="closeSheet">Batal</button></div>`);
 ACT.reseedYes = () => { reseedTasks(); closeSheet(); render(); toast('Jadwal direset'); };
 ACT.wipe = () => openSheet(`<h2>Hapus semua data?</h2><p class="muted" style="margin-bottom:14px">Semua centang, to-do, nilai, catatan tambahan, dan pengaturan di HP ini dihapus. Nggak bisa dibatalin — simpan backup dulu kalau ragu.</p><div class="btnrow"><button class="btn danger wide" data-act="wipeYes">Hapus semuanya</button><button class="btn ghost wide" data-act="closeSheet">Batal</button></div>`);
-ACT.wipeYes = () => { localStorage.removeItem(LS_KEY); loadState(); Money.reset(); saveNow(); syncNotifications(); applyTheme(); closeSheet(); UI.stack = []; UI.tab = 'today'; render(); toast('Data dihapus'); };
+ACT.wipeYes = () => { localStorage.removeItem(LS_KEY); loadState(); saveNow(); syncNotifications(); applyTheme(); closeSheet(); UI.stack = []; UI.tab = 'today'; render(); toast('Data dihapus'); };
 
 /* ---------- events ---------- */
 document.addEventListener('click', (ev) => {

@@ -33,7 +33,6 @@
         return [line(`Rata-rata <b>${avg}</b> · ${all.length} nilai tersimpan · mapel: ${esc(b.subjects.join(', '))}`, 'm'),
           `<div class="cr cx"><button class="link" data-act="libFull">Isi nilai di tampilan lengkap ›</button></div>`];
       }
-      case 'ledger': return [window.Money ? Money.summaryCard() : ''];
       case 'table': return b.days ? [dayTable(b)] : tableLines(b);
       default: return [];
     }

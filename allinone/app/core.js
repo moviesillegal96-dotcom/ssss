@@ -68,7 +68,6 @@ function defaultState() {
     photos: {},       // photo id -> JPEG data URL (shown where a note says [[foto:id]])
     pasted: [],       // notes filed by "Tempel catatan": { id, sec: section id, title, items, at }
     deadlines: [],    // { id, text, due: 'YYYY-MM-DD' | null, fast, done, created, doneAt }
-    money: null,      // the Uang tab: { cfg, months } (see money.js)
     nts: [],          // Catatan: free notes with tick-boxes (see notes.js)
     ntf: [],          // folders for those notes
     ntp: [],          // single lines pinned out of those notes
@@ -159,31 +158,12 @@ function loadState() {
 /** Sample entries for a demo build, with dates relative to the first start. */
 function applyDemo(demo) {
   const now = new Date(), day = (k) => ymd(addDays(now, k || 0));
-  const monthBack = (m) => new Date(now.getFullYear(), now.getMonth() - m, 1);
   for (const t of demo.todos || []) S.todos.push({ id: uid(), x: t.x, date: day(t.day), slot: t.day ? 'pagi' : 'malam', done: t.done ? 1 : 0 });
   for (const n of demo.deadlines || []) S.deadlines.push({ id: uid(), text: n.text, due: n.day == null ? null : day(n.day), fast: !!n.fast, done: false, created: Date.now(), doneAt: 0 });
   for (const g of demo.grades || []) S.grades.push({ id: uid(), subject: g.s, kind: g.k || 'Ulangan', score: g.v, date: day(g.day), note: '' });
   // Today's timetable up to now is ticked, so the day looks in progress.
   const hm = nowHM();
   for (const it of dayItems(now)) if (it.t.src === 'tt' && it.t.time && it.t.time < hm && !/^tidur/i.test(it.t.title)) (S.marks[day(0)] = S.marks[day(0)] || {})[it.t.id] = 1;
-  const m = demo.money;
-  if (m) {
-    const from = ymd(monthBack(3)).slice(0, 7);
-    const items = m.items.map((i) => Object.assign({ id: uid(), repeat: 'monthly', day: 0, date: '', target: 0, from }, i));
-    const byName = (n) => items.find((i) => i.name === n);
-    const months = {};
-    for (const [back, d, name, a, note] of m.tx) {
-      const first = monthBack(back), last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-      const date = ymd(new Date(first.getFullYear(), first.getMonth(), Math.min(d, last)));
-      if (date > day(0)) continue;
-      const it = byName(name), mk = date.slice(0, 7);
-      const tx = { id: uid(), d: date, t: it.group === 'income' ? 'in' : 'out', a, item: it.id, name, g: it.group, note: note || '' };
-      if (it.day && a >= it.amount) tx.occ = mk;
-      (months[mk] = months[mk] || { tx: [] }).tx.push(tx);
-    }
-    const lists = (m.lists || []).map((l) => ({ id: uid(), list: l.list, title: l.title, amount: l.amount || 0, date: l.day == null ? '' : day(l.day), done: false }));
-    S.money = { cfg: { v: 1, currency: 'Rp', opening: m.opening || 0, goals: { needs: 50, wants: 30, future: 20 }, items, lists }, months };
-  }
 }
 
 let saveTimer = null, syncTimer = null;
@@ -211,7 +191,7 @@ function pruneOld() {
 
 /* ---------- Baru dihapus: everything deleted can come back for 30 days ---------- */
 const TRASH_DAYS = 30;
-const TRASH_KINDS = {};   // kind -> { icon, name, restore(data) -> true | why it cannot come back }; filled in by bin.js and money.js
+const TRASH_KINDS = {};   // kind -> { icon, name, restore(data) -> true | why it cannot come back }; filled in by bin.js and notes.js
 function trashPut(kind, data, label, where, pos) {
   const e = { id: 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), kind,
     label: String(label == null ? '' : label).slice(0, 400), where: where || '', data: JSON.parse(JSON.stringify(data)) };
@@ -565,7 +545,6 @@ function buildQueue() {
       if (at > now) out.push({ id: 'd|' + ds + '|hari', at, ch: 'tasks', title: '⏰ Deadline hari ini', items: dueNow.map((n) => ({ k: 'dl|' + n.id, x: label(n) })) });
     }
 
-    if (window.Money) Money.queue(d, ds, now, out);
 
     const open = todosOn(ds).filter((t) => !t.done);
     const morning = open.filter((t) => t.slot === 'pagi'), evening = open.filter((t) => t.slot !== 'pagi');
@@ -591,7 +570,6 @@ function doneKeys() {
   }
   for (const t of S.todos) if (t.done) keys.push('todo|' + t.id);
   for (const n of S.deadlines) if (n.done) keys.push('dl|' + n.id);
-  if (window.Money) keys.push(...Money.doneKeys());
   return keys;
 }
 
@@ -613,7 +591,6 @@ function takeNativeResults() {
   for (const key of keys) {
     const v = res[key];
     if (key.startsWith('pay|') || key.startsWith('ml|')) {
-      if (window.Money) Money.result(key, v);
     } else if (key.startsWith('dl|')) {
       const n = S.deadlines.find((x) => x.id === key.slice(3));
       if (n && v === 1) { n.done = true; n.doneAt = Date.now(); }
@@ -649,7 +626,6 @@ function importData(text) {
   S = Object.assign(defaultState(), st);
   if (!S.lock) S.lock = lock;          // restoring an old backup keeps the PIN set on this phone
   S.settings = Object.assign(defaultState().settings, st.settings || {});
-  if (window.Money) Money.reset();
   saveNow();
   syncNotifications();
 }

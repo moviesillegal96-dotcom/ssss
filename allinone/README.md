@@ -6,8 +6,7 @@ A personal daily system as one Android app (and web page). It brings together:
   tonight and tomorrow, morning / midday / afternoon reminders, routine checklists, and every note from the workbook,
   organised and searchable;
 - **Deadline Notes**: notes with a due date, sorted by how urgent they are;
-- **Uang**: the Dompet Planner money planner — a monthly budget in Needs / Wants / Future groups, due dates, one
-  safe-to-spend figure per day, shopping and must-do lists, a transaction log and charts.
+- **Catatan**: free notes with tick-boxes, folders, pinned lines and attached files.
 
 ## Screens
 **Hari ini** – greeting, progress ring, the reminder for this part of the day, the most pressing deadlines, *To-do malam ini*
@@ -23,31 +22,6 @@ daily, weekly, every two weeks, monthly, or unscheduled. Deadlines show on their
   Notes are grouped as Telat, Mendesak, Segera, Nanti and Tanpa tanggal, each led by its days-left figure. Done and deleted
   notes can be undone.
 - *List*: shortcuts to every checklist in the workbook.
-
-**Uang** – a money manager laid out like the classic "Money Manager" app (dark, its own bottom bar):
-- *Transaction*: account name and balance on top, a period switcher (Daily, Weekly, Monthly, Quarterly, Yearly, All, Custom),
-  the Overview (income / expense / total) and every record grouped by day. Search covers description, memo, category, wallet and amount.
-- *Calendar*: the month with income, expense and total in each day; tap a day for its records and an Add button.
-- *Statistic*: opening and ending balance, the Overview, expense and income structure (donut + top categories, "Show more"
-  for every category and its records) and a 6-month trend.
-- *Wallet*: account balance (the eye hides all amounts), wallets (included in or excluded from the total), budgets per category
-  with how much is left this month, goals, debts (with a notification on the due date) and recurring records.
-- **＋** opens Income / Expense / Transfer: date and time, Recurring, amount with a calculator, description, category,
-  wallet (or from / to wallet and a fee), memo and up to 3 pasted photos.
-- Several accounts (e.g. *Pengeluaran Dan Pemasukan* and *Tabungan*), each with its own wallets. Settings: dark or follow A1O,
-  first day of week, currency symbol, own categories, daily reminder, erase (goes to Baru dihapus).
-Data lives in `S.mm`. On first start the accounts and wallets come from `DATA.mm` in the data file, and the budget lines of the
-older Uang planner (`S.money`, left untouched) become budgets.
-
-**Catatan** (`app/notes.js`) – free notes in their own tab, for the lists a date cannot hold. A note is a title plus
-one block of text; a line written as `[] something` becomes a tick-box, so a note works as an everyday list. Per note:
-pin to the top, **Tampilin di Hari ini** (it opens on the dashboard with its tick-boxes ready), **Ulang tiap hari**
-(the ticks empty themselves at midnight), **Kunci** (the text only shows after the app's PIN), a colour, a folder,
-photos, and attached files. The pin beside each line in a note pins **that line**: pinned lines gather in a
-**Disematkan** card at the top of the tab, where a tick-box line can be ticked from the card itself and ✕ lets it go.
-A pinned line is held by its own text, so editing the rest of the note leaves it where it is. Attaching a PDF or document uses the Android file picker: the app keeps lasting read
-permission and remembers where the file is instead of copying it, and opens it in whatever app handles it. Links in
-the text are tappable, so a Google Drive or Claude link works as a reference anywhere, browser included.
 
 **All in 1** – the workbook itself, one tile per sheet: checklists can be ticked, edited and extended; day-by-day tables show one
 weekday at a time; grades are entered in the app and averaged per subject; every section takes extra notes; search covers it all.

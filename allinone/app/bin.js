@@ -1,7 +1,7 @@
 /* A1O — "Baru dihapus": anything deleted (to-dos, calendar entries, deadlines, list items, notes, pasted notes,
- * reminders and their lines, grades, money) goes here for 30 days. Right after deleting, the toast offers Urungkan;
+ * reminders and their lines, grades, notes) goes here for 30 days. Right after deleting, the toast offers Urungkan;
  * later it can be brought back from Lainnya → Baru dihapus, or for to-dos from the bottom of the To-Do tab.
- * Money's own kinds are registered in money.js. Loaded after a1o.js. */
+ * Catatan's own kinds are registered in notes.js. Loaded after a1o.js. */
 'use strict';
 (() => {
   const K = TRASH_KINDS;
@@ -167,7 +167,7 @@
     const copy = Object.assign({}, S, { photos: {} });
     const t = Date.now(), cut = t - KEEP_DAYS * 864e5;
     let list = read().filter((x) => x.at > cut);
-    list.unshift({ id: 'v' + t.toString(36), at: t, why, daily: !!daily, n: { todo: S.todos.length, task: S.tasks.length, tx: S.mm ? S.mm.tx.length : 0 }, s: JSON.stringify(copy) });
+    list.unshift({ id: 'v' + t.toString(36), at: t, why, daily: !!daily, n: { todo: S.todos.length, task: S.tasks.length, note: (S.nts || []).length }, s: JSON.stringify(copy) });
     const d = list.filter((x) => x.daily).slice(0, MAX_DAILY), o = list.filter((x) => !x.daily).slice(0, MAX_OTHER);
     list = list.filter((x) => d.includes(x) || o.includes(x));
     write(list);
@@ -210,7 +210,6 @@
     S.settings = Object.assign(defaultState().settings, st.settings || {});
     S.photos = Object.assign({}, photos);
     S.lock = lock || S.lock;
-    if (window.Money) Money.reset();
     saveNow(); syncNotifications(); applyTheme(); closeSheet(); UI.stack = []; UI.tab = 'today'; render(); window.scrollTo(0, 0);
     toast('Data dikembalikan ke ' + when(x.at));
   };

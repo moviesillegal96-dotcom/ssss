@@ -242,14 +242,23 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** Opens an attached document in whatever app on the phone handles it. */
+        /**
+         * Opens an attachment in whatever app on the phone handles it. A kept copy is served by A1O's own
+         * provider, so it opens whatever happened to the file it came from; one that was only linked is opened
+         * where it lives, and can be gone.
+         */
         @JavascriptInterface
-        public void aioOpenDoc(final String uri, final String mime) {
+        public void aioOpenDoc(final String uri, final String mime, final String kept) {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
+                    boolean own = kept != null && !kept.isEmpty() && Attachments.file(MainActivity.this, kept) != null;
+                    if (!own && (kept != null && !kept.isEmpty())) {
+                        toastJs("Salinan file-nya nggak ketemu lagi");
+                        return;
+                    }
                     try {
-                        Uri u = Uri.parse(uri);
+                        Uri u = own ? AttachProvider.uriFor(kept) : Uri.parse(uri);
                         Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, Docs.openType(mime))
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                         startActivity(i);
@@ -260,6 +269,18 @@ public class MainActivity extends Activity {
                     }
                 }
             });
+        }
+
+        /** Throws away every kept copy the page no longer points at. Given the ids still in use, as JSON. */
+        @JavascriptInterface
+        public void aioKeepOnly(String idsJson) {
+            Attachments.keepOnly(MainActivity.this, idsJson);
+        }
+
+        /** How many kept copies there are and how much room they take, for Lainnya > Info & tes. */
+        @JavascriptInterface
+        public String aioAttachInfo() {
+            return Attachments.summary(MainActivity.this);
         }
 
         /** Lets the user choose a backup file; its text goes to window.onFilePicked. */
@@ -332,12 +353,16 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Keeps lasting read permission on a picked document and tells the page its name and type. */
+    /**
+     * Copies a picked document into the app's own folder and tells the page about it. The copy is what makes an
+     * attachment last: the file it came from can be moved, renamed or deleted afterwards. Only a file too big for
+     * the limit, or one that cannot be read, falls back to pointing at where it lives.
+     */
     private void takeDoc(Uri uri) {
         try {
             getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
         } catch (SecurityException ignored) {
-            // Some file apps hand out a one-off permission; the attachment then works until the app is closed.
+            // Some file apps hand out a one-off permission; only the copy below makes the attachment last.
         }
         String name = null;
         try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
@@ -350,7 +375,18 @@ public class MainActivity extends Activity {
             mime = getContentResolver().getType(uri);
         } catch (Exception ignored) {
         }
-        String json = Docs.picked(uri.toString(), name, mime);
+        long size = -1;
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.SIZE}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) size = c.getLong(0);
+        } catch (Exception ignored) {
+        }
+        String kept = null;
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            kept = Attachments.keep(this, in, Docs.name(name, uri.toString()), mime, size);
+        } catch (Exception ignored) {
+            // Unreadable: the page is still told about the file, it just has to open it where it lives.
+        }
+        String json = Docs.picked(uri.toString(), name, mime, kept, size);
         callJs("window.onDocPicked && window.onDocPicked(" + JSONObject.quote(json) + ")");
     }
 

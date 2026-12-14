@@ -20,14 +20,25 @@ final class Docs {
         return tail.isEmpty() ? "File" : cut(tail);
     }
 
-    /** What is handed to the page once a file is picked. */
-    static String picked(String uri, String name, String mime) {
+    /**
+     * What is handed to the page once a file is picked: where it came from, what it is called and what type it
+     * is, plus the id of A1O's own copy when one could be made, and how big it is.
+     */
+    static String picked(String uri, String name, String mime, String kept, long size) {
         try {
-            return new JSONObject().put("u", uri == null ? "" : uri).put("n", name(name, uri))
-                    .put("m", mime == null ? "" : mime).toString();
+            JSONObject o = new JSONObject().put("u", uri == null ? "" : uri).put("n", name(name, uri))
+                    .put("m", mime == null ? "" : mime);
+            if (kept != null && !kept.isEmpty()) o.put("k", kept);
+            if (size >= 0) o.put("size", size);
+            return o.toString();
         } catch (JSONException e) {
             return "{\"u\":\"\",\"n\":\"File\",\"m\":\"\"}";
         }
+    }
+
+    /** The shape used where nothing was copied, kept so the older checks still read. */
+    static String picked(String uri, String name, String mime) {
+        return picked(uri, name, mime, null, -1);
     }
 
     /** What is handed to the page when the picker came back empty, so it can say so instead of looking stuck. */

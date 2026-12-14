@@ -1,4 +1,4 @@
-/* A1O — start-up. Loaded last, after core.js, ui.js and money.js. */
+/* A1O — start-up. Loaded last, after core.js and ui.js. */
 'use strict';
 
 loadState();
@@ -6,6 +6,7 @@ applyTheme();
 if (window.A1O && A1O.lockOn()) A1O.showLock(); else document.documentElement.classList.remove('locked');
 takeNativeResults();
 render();
+setTimeout(() => { if (window.Notes) Notes.sweep(); }, 3000);   // kept files nothing points at any more
 syncNotifications();
 let lastMinute = nowHM(), lastDay = todayStr();
 /** A new day started while the app stayed open: move the views that were on "today" along and refresh the notifications. */
@@ -13,7 +14,6 @@ function newDay() {
   const t = todayStr();
   if (t === lastDay) return false;
   if (UI.cal.sel === lastDay) { UI.cal.sel = t; UI.cal.start = t; UI.cal.month = t.slice(0, 7); }
-  if (UI.m.month === lastDay.slice(0, 7)) UI.m.month = t.slice(0, 7);
   lastDay = t;
   pruneOld();
   if (window.Notes) Notes.newDay();

@@ -53,6 +53,14 @@ public class DocsCheck {
         eq("quotes survive", "he said \"hi\" again.pdf", odd.getString("n"));
         ok("the call itself stays valid", JSONObject.quote(Docs.picked("content://x/8", "a\"b", "")).length() > 0);
 
+        // A copy A1O keeps for itself is named in the answer, with the size; without one, neither shows.
+        JSONObject k = new JSONObject(Docs.picked("content://x/9", "Bab 1.pdf", "application/pdf", "a1b2c3", 2048));
+        eq("the kept copy is named", "a1b2c3", k.getString("k"));
+        eq("the size comes along", 2048, k.getInt("size"));
+        ok("no copy means no k", !new JSONObject(Docs.picked("content://x/9", "a.pdf", "", null, -1)).has("k"));
+        ok("an unknown size is left out", !new JSONObject(Docs.picked("content://x/9", "a.pdf", "", null, -1)).has("size"));
+        ok("a copy of nothing is still left out", !new JSONObject(Docs.picked("content://x/9", "a.pdf", "", "", 5)).has("k"));
+
         // A picker that came back empty says so, so the page does not sit waiting.
         ok("an empty pick is reported", new JSONObject(Docs.nothingPicked()).optBoolean("cancel"));
 

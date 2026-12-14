@@ -178,7 +178,7 @@
     rollDay(n);
     const ed = UI.nt.edit;
     const bx = boxes(n), done = bx.filter((l) => l.c).length;
-    const files = (n.fl || []).map((f, i) => `<button class="nt-file" data-act="ntFileOpen" data-i="${i}">${NI.doc}<span class="grow">${esc(f.n || 'File')}</span>${ed ? `<i data-act="ntFileDel" data-i="${i}">✕</i>` : ''}</button>`).join('');
+    const files = (n.fl || []).map((f, i) => `<button class="nt-file" data-act="ntFileOpen" data-i="${i}">${NI.doc}<span class="grow">${esc(f.n || 'File')}${f.k || f.size ? `<small>${f.k ? 'disimpan di aplikasi' : 'cuma link ke file aslinya'}${f.size ? ' · ' + fileSize(f.size) : ''}</small>` : ''}</span>${ed ? `<i data-act="ntFileDel" data-i="${i}">✕</i>` : ''}</button>`).join('');
     const photos = (n.ph || []).filter((p) => S.photos && S.photos[p])
       .map((p, i) => `<span class="nt-ph"><img src="${S.photos[p]}" alt="" data-act="photoView" data-id="${esc(p)}">${ed ? `<i data-act="ntPhDel" data-i="${i}">✕</i>` : ''}</span>`).join('');
     const body = ed
@@ -350,6 +350,8 @@
     openSheet(`<h2>Lampirin file</h2><p class="muted" style="margin-bottom:12px">Nempelin file (PDF, Word, Excel) cuma jalan di aplikasi Android A1O. Di browser, tempel <b>link</b>-nya aja di isi catatan — link apa pun bisa diketuk, termasuk Google Drive dan link dari Claude.</p>
       <div class="btnrow"><button class="btn ghost wide" data-act="closeSheet">Oke</button></div>`);
   };
+  const fileSize = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
+
   /** The Android side answers here after the file picker, whether something was picked or not. */
   window.onDocPicked = (json) => {
     let f;
@@ -358,18 +360,21 @@
     const n = note(UI.nt.fileFor) || cur();
     if (!n) return toast('Catatannya keburu ditutup — buka lagi terus coba lagi');
     if (!f.u) return toast('File-nya nggak kebaca, coba pilih dari folder lain');
-    if ((n.fl || []).some((x) => x.u === f.u)) return toast('File itu udah dilampirin');
-    (n.fl = n.fl || []).push({ u: f.u, n: f.n || 'File', m: f.m || '' });
+    if ((n.fl || []).some((x) => (f.k && x.k === f.k) || (!f.k && x.u === f.u))) return toast('File itu udah dilampirin');
+    const rec = { u: f.u, n: f.n || 'File', m: f.m || '' };
+    if (f.k) rec.k = f.k;
+    if (f.size) rec.size = f.size;
+    (n.fl = n.fl || []).push(rec);
     touch(n);
     if (!UI.stack.some((v) => v.v === 'note' && v.id === n.id)) go({ v: 'note', id: n.id }); else render();
-    toast('File dilampirin: ' + (f.n || 'File'));
+    toast(f.k ? 'Tersimpan di aplikasi: ' + rec.n : 'Kelampir sebagai link: ' + rec.n + ' (kegedean buat disimpan)');
   };
   ACT.ntFileOpen = (b, ev) => {
     if (ev && ev.target.closest('[data-act="ntFileDel"]')) return;
     const n = cur(), f = n && (n.fl || [])[Number(b.dataset.i)];
     if (!f) return;
     if (!BRIDGE || !BRIDGE.aioOpenDoc) return toast('File cuma bisa dibuka di aplikasi Android');
-    try { BRIDGE.aioOpenDoc(f.u, f.m || ''); } catch (e) { toast('File-nya nggak bisa dibuka'); }
+    try { BRIDGE.aioOpenDoc(f.u, f.m || '', f.k || ''); } catch (e) { toast('File-nya nggak bisa dibuka'); }
   };
   ACT.ntFileDel = (b, ev) => {
     if (ev) ev.stopPropagation();
@@ -519,7 +524,25 @@
   });
 
   /* ---------- Hari ini: the Referensi card ---------- */
+  /** Every kept copy a note or Baru dihapus still points at. Anything else on disk is nobody's and can go. */
+  function liveFiles() {
+    const ids = [];
+    for (const n of all()) for (const f of n.fl || []) if (f.k) ids.push(f.k);
+    for (const e of S.trash || []) {
+      const d = e.data;
+      if (e.kind === 'ntfile' && d && d.f && d.f.k) ids.push(d.f.k);
+      if (e.kind === 'note2') for (const f of ((d && d.n ? d.n : d || {}).fl) || []) if (f.k) ids.push(f.k);
+    }
+    return ids;
+  }
+
   window.Notes = {
+    /** Asks Android to throw away kept copies nothing points at any more. Runs once, a moment after start. */
+    sweep() {
+      if (!BRIDGE || !BRIDGE.aioKeepOnly) return;
+      try { BRIDGE.aioKeepOnly(JSON.stringify(liveFiles())); } catch (e) { /* a sweep that fails costs only room */ }
+    },
+    liveFiles,
     /** Called at the end of every render: the box always shows the whole note, from the moment it opens. */
     afterRender() { fit($('.nt-body')); },
     /** Notes marked "Tampilin di Hari ini", with their tick-boxes ready to use. */

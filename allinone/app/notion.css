@@ -1,6 +1,6 @@
 /* A1O — Notion-style look. Loaded after app.css and a1o.css and overrides them:
  * white pages, warm-grey ink, hairline dividers instead of shadows, square checkboxes, page icons and covers,
- * the system font, and Notion's soft colour tags. Uang (money.css) has its own look. */
+ * the system font, and Notion's soft colour tags. */
 :root {
   --bg: #ffffff; --card: #ffffff; --ink: #37352f; --muted: #787774; --line: #e9e9e7; --soft: #f1f1ef; --side: #f7f7f5;
   --hover: rgba(55, 53, 47, .06); --press: rgba(55, 53, 47, .12);
@@ -219,12 +219,6 @@ mark { background: var(--tag-yellow); }
 #schfab { background: var(--ink); color: var(--bg); }
 .binrow { border-top: 1px solid var(--line); }
 
-/* the Uang line on Hari ini: a Notion "linked page" row */
-.m-today { background: var(--side); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
-.m-today small { color: var(--muted); letter-spacing: 0; text-transform: none; font-weight: 500; font-size: 12px; }
-.m-today b { font: 700 20px/1.2 var(--display); }
-.m-today .muted, .m-today .chev { color: var(--muted); }
-.card + .m-today { margin-top: 0; }
 
 /* ---------- colour: Notion's text and background colours, used in rotation ---------- */
 :root {
@@ -240,9 +234,9 @@ mark { background: var(--tag-yellow); }
   --c-blue: #4ea8e0; --c-purple: #a87bd8; --c-pink: #dd6aa4; --c-orange: #e8893a; --c-green: #4cb37f; --c-yellow: #e0b04f; --c-red: #ec6a66; --c-brown: #c49478;
   --b-blue: #16303f; --b-purple: #2e2440; --b-pink: #3b2233; --b-orange: #3d2a1a; --b-green: #1b3427; --b-yellow: #3a3019; --b-red: #3e2221; --b-brown: #352823;
 }
-body:not(.mm-on) .card:not(.m-today) { background: var(--cbg, transparent); border-radius: 8px; padding: 14px 16px 10px; margin-bottom: 12px; border: 0; }
-body:not(.mm-on) .card + .card { border-top: 0; padding-top: 14px; }
-body:not(.mm-on) .card > header h3 { color: var(--cc, var(--ink)); }
+body .card { background: var(--cbg, transparent); border-radius: 8px; padding: 14px 16px 10px; margin-bottom: 12px; border: 0; }
+body .card + .card { border-top: 0; padding-top: 14px; }
+body .card > header h3 { color: var(--cc, var(--ink)); }
 section.card:nth-of-type(8n+1) { --cc: var(--c-blue); --cbg: var(--b-blue); }
 section.card:nth-of-type(8n+2) { --cc: var(--c-purple); --cbg: var(--b-purple); }
 section.card:nth-of-type(8n+3) { --cc: var(--c-green); --cbg: var(--b-green); }
@@ -252,9 +246,9 @@ section.card:nth-of-type(8n+6) { --cc: var(--c-yellow); --cbg: var(--b-yellow); 
 section.card:nth-of-type(8n+7) { --cc: var(--c-red); --cbg: var(--b-red); }
 section.card:nth-of-type(8n+8) { --cc: var(--c-brown); --cbg: var(--b-brown); }
 div.card { --cbg: var(--side); }
-body:not(.mm-on) .remind { --cc: var(--c-orange); background: var(--b-yellow); }
-body:not(.mm-on) .remind ul li::before { background: var(--c-orange); }
-body:not(.mm-on) .card .rowline, body:not(.mm-on) .card .navrow { border-color: color-mix(in srgb, var(--cc, var(--ink)) 14%, transparent); }
+body .remind { --cc: var(--c-orange); background: var(--b-yellow); }
+body .remind ul li::before { background: var(--c-orange); }
+body .card .rowline, body .card .navrow { border-color: color-mix(in srgb, var(--cc, var(--ink)) 14%, transparent); }
 
 /* page covers */
 .hero .cover { background: var(--cv-today); }
@@ -274,7 +268,6 @@ body[data-page="more"] { --pcover: var(--cv-more); }
 #tabs button[data-tab="today"].on { color: var(--c-blue); }
 #tabs button[data-tab="cal"].on { color: var(--c-red); }
 #tabs button[data-tab="todo"].on { color: var(--c-green); }
-#tabs button[data-tab="money"].on { color: var(--c-orange); }
 #tabs button[data-tab="lib"].on { color: var(--c-purple); }
 #tabs button[data-tab="more"].on { color: var(--c-brown); }
 #tabs button.on .pill { background: color-mix(in srgb, currentColor 14%, transparent); }
@@ -313,8 +306,6 @@ body[data-page="more"] { --pcover: var(--cv-more); }
 .tag { background: var(--b-blue); color: var(--c-blue); } .tag.ev { background: var(--b-yellow); color: var(--c-orange); }
 .it.done .ck, .ck.on { background: var(--c-green); border-color: var(--c-green); }
 .ring .fg { stroke: url(#none); stroke: #ef476f; }
-.m-today { background: linear-gradient(120deg, var(--b-orange), var(--b-yellow)); border: 0; }
-.m-today .m-safe { font-size: 15px; color: var(--c-green); }
 .title .seg button { color: #55534e; }
 .title .seg button.on { background: #ffffff; color: #37352f; }
 

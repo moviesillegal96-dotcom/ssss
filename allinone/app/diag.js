@@ -10,6 +10,14 @@
     try { return kb((localStorage.getItem(LS_KEY) || '').length + (localStorage.getItem('aio.snap') || '').length); } catch (e) { return '?'; }
   }
   const has = (m) => !!(BRIDGE && BRIDGE[m]);
+  const mb = (n) => (n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
+  function att() {
+    if (!has('aioAttachInfo')) return BRIDGE ? 'nggak ada di versi ini' : 'cuma di aplikasi Android';
+    try {
+      const a = JSON.parse(BRIDGE.aioAttachInfo() || '{}');
+      return `${a.n || 0} file · ${mb(a.bytes || 0)} (batas ${mb(a.maxOne || 0)} per file, ${mb(a.maxAll || 0)} total)`;
+    } catch (e) { return 'nggak kebaca'; }
+  }
   function lines() {
     let st = null;
     try { st = BRIDGE && BRIDGE.aioStatus ? JSON.parse(BRIDGE.aioStatus() || 'null') : null; } catch (e) { st = null; }
@@ -21,6 +29,7 @@
       ['Notifikasi', !BRIDGE ? 'cuma di aplikasi Android' : st ? (st.notif ? 'diizinkan' : 'BELUM diizinkan') + (st.exact === false ? ' · alarm tepat waktu belum diizinkan' : '') : 'nggak kebaca'],
       ['Simpan file', has('aioSaveFile') ? 'didukung' : 'nggak ada'],
       ['Data kesimpan', stored()],
+      ['File tersimpan', att()],
       ['Isi', `${(S.todos || []).length} to-do · ${(S.nts || []).length} catatan · ${files} lampiran · ${(S.tasks || []).length} jadwal`],
       ['Layar', `${window.innerWidth}×${window.innerHeight}`],
     ];

@@ -273,7 +273,7 @@
       <div class="btnrow"><button class="btn danger wide" data-act="lkWipe">Hapus data & buka</button><button class="btn ghost wide" data-act="closeSheet">Batal</button></div>`);
     $('#sheet').classList.add('over');
   };
-  ACT.lkWipe = () => { localStorage.removeItem(LS_KEY); loadState(); S.lock = null; if (window.Money) Money.reset(); saveNow(); unlock(); closeSheet(); UI.stack = []; UI.tab = 'today'; render(); toast('Data dihapus. Pulihkan backup di Lainnya.'); };
+  ACT.lkWipe = () => { localStorage.removeItem(LS_KEY); loadState(); S.lock = null; saveNow(); unlock(); closeSheet(); UI.stack = []; UI.tab = 'today'; render(); toast('Data dihapus. Pulihkan backup di Lainnya.'); };
   // Lock again when the app comes back after being in the background.
   document.addEventListener('visibilitychange', () => {
     if (!lockOn()) return;
