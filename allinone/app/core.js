@@ -141,14 +141,30 @@ function loadState() {
     seeded = true;
   }
 
-  // A to-do list shipped with an update replaces the to-dos once. Old ones that are not on it go to Baru dihapus.
+  // A to-do list shipped with an update. The first one replaces what is there, and the old to-dos go to Baru
+  // dihapus. A later one that says which list it builds on is merged into it instead, entry by entry: an entry
+  // still exactly as it was shipped takes the new wording, one that has been changed on the phone is left alone.
   const L = DATA.todoList;
   if (L && L.key && !seenTodo.includes(L.key)) {
     seenTodo.push(L.key);
-    const keep = new Set(L.todos.map((t) => t.date + '|' + t.slot + '|' + t.x));
-    for (const t of S.todos) if (!keep.has(t.date + '|' + t.slot + '|' + t.x)) trashPut('todo', t, t.x, 'To-do');
-    const done = new Set(S.todos.filter((t) => t.done).map((t) => t.date + '|' + t.slot + '|' + t.x));
-    S.todos = L.todos.map((t) => ({ id: 'u' + (S.nid++), x: t.x, date: t.date, slot: t.slot, done: done.has(t.date + '|' + t.slot + '|' + t.x) ? 1 : 0 }));
+    const headOf = (x) => String(x).split('\n')[0].trim();
+    if (L.base && seenTodo.includes(L.base)) {
+      // Only what this update adds is put in, at the end of the entry it belongs to. Everything already there is
+      // left exactly as it is, whether or not it has been changed on the phone, so no edit is ever written over.
+      for (const t of L.todos) {
+        const mine = S.todos.find((x) => headOf(x.x) === headOf(t.x));
+        if (!mine) { S.todos.push({ id: 'u' + (S.nid++), x: t.x, date: t.date, slot: t.slot, done: 0 }); continue; }
+        for (const line of t.add || []) {
+          if (mine.x.indexOf(line) < 0) mine.x = mine.x.replace(/\s+$/, '') + '\n' + line;
+        }
+      }
+    } else {
+      const keep = new Set(L.todos.map((t) => t.date + '|' + t.slot + '|' + t.x));
+      for (const t of S.todos) if (!keep.has(t.date + '|' + t.slot + '|' + t.x)) trashPut('todo', t, t.x, 'To-do');
+      const done = new Set(S.todos.filter((t) => t.done).map((t) => t.date + '|' + t.slot + '|' + t.x));
+      S.todos = L.todos.map((t) => ({ id: 'u' + (S.nid++), x: t.x, date: t.date, slot: t.slot, done: done.has(t.date + '|' + t.slot + '|' + t.x) ? 1 : 0 }));
+    }
+    seeded = true;
   }
   pruneOld();
   // Anything this build handed over is written out now, so closing the app straight away cannot lose it.
