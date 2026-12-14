@@ -151,10 +151,16 @@ function reminderCard() {
     <ul>${r.lines.map((l) => `<li>${rich(l)}</li>`).join('')}</ul></section>`;
 }
 
+const TODO_LINES = 5;        // how much of a long to-do is shown before it has to be opened
 function todoRow(t, when) {
   const moves = when === 'besok' ? [['malam', '← Malam ini']] : when === 'malam' ? [['besok', 'Besok →']] : [['malam', 'Malam ini'], ['besok', 'Besok']];
+  // A to-do that holds a whole list is folded down to its first lines, so the tab stays readable.
+  const rows = String(t.x).split('\n').filter((l) => l.trim()).length;
+  const long = rows > TODO_LINES + 1, open = !!UI.open['t' + t.id];
+  const body = long && !open ? rich(String(t.x).split('\n').filter((l) => l.trim()).slice(0, TODO_LINES).join('\n')) : rich(t.x);
   return `<div class="it${t.done ? ' done' : ''}"><button class="ck" data-act="todoToggle" data-id="${t.id}" aria-label="Selesai"></button>
-    <div class="tx" data-act="todoToggle" data-id="${t.id}"><span class="t">${rich(t.x)}</span>${when === 'lewat' ? `<span class="meta">dari ${shortDate(parseYmd(t.date))}</span>` : ''}</div>
+    <div class="tx" data-act="todoToggle" data-id="${t.id}"><span class="t">${body}</span>${when === 'lewat' ? `<span class="meta">dari ${shortDate(parseYmd(t.date))}</span>` : ''}</div>
+    ${long ? `<button class="nb more" data-act="toggleOpen" data-key="t${t.id}">${open ? 'Tutup' : '+' + (rows - TODO_LINES)}</button>` : ''}
     ${t.done ? '' : moves.map(([to, label]) => `<button class="nb" data-act="todoMove" data-id="${t.id}" data-to="${to}">${label}</button>`).join('')}
     <button class="x" data-act="todoDel" data-id="${t.id}" aria-label="Hapus">×</button></div>`;
 }
