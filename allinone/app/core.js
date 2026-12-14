@@ -147,6 +147,9 @@ function loadState() {
   const L = DATA.todoList;
   if (L && L.key && !seenTodo.includes(L.key)) {
     seenTodo.push(L.key);
+    // Taking a list whole also means taking what it was built on, so the next update can be merged in rather
+    // than replacing everything again.
+    if (L.base && !seenTodo.includes(L.base)) seenTodo.push(L.base);
     const headOf = (x) => String(x).split('\n')[0].trim();
     if (L.base && seenTodo.includes(L.base)) {
       // Only what this update adds is put in, at the end of the entry it belongs to. Everything already there is

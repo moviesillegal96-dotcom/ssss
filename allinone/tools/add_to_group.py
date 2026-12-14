@@ -27,22 +27,22 @@ def main():
         head, line = a.split('=', 1)
         wanted.setdefault(head, []).append(line)
 
-    base = lst['key']
-    for t in todos:
-        t.pop('add', None)
+    # The list this builds on stays the first tidied one, and the added lines pile up, so a phone that skipped a
+    # version in between still gets every line it is missing and still keeps whatever it has changed.
+    base = lst.get('base') or lst['key']
     touched = []
     for head, lines in wanted.items():
         hit = next((t for t in todos if t['x'].split('\n')[0].strip() == head), None)
         if hit is None:
             sys.exit('no such group: ' + head)
-        body, added = hit['x'].rstrip('\n'), []
+        body, added = hit['x'].rstrip('\n'), list(hit.get('add') or [])
         for line in lines:
             mark = '• ' + line if not re.match(r'^https?://', line) else line
             if mark in body:
                 continue
             body += '\n' + mark
             added.append(mark)
-        if added:
+        if added != list(hit.get('add') or []):
             hit['add'] = added            # a phone that has the list already is only given these lines
             hit['x'] = body
             touched.append(head)
