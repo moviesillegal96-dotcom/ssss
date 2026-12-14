@@ -43,7 +43,9 @@
       <div class="card" style="margin-bottom:12px">${rows}
         ${last ? `<div class="rowline"><div class="grow"><b>Tes file</b><small>${esc(last)}</small></div></div>` : ''}</div>
       <p class="muted small" style="margin-bottom:10px">Kalau ada yang aneh di HP, pencet <b>Tes pilih file</b>, terus <b>Salin</b> dan kirim hasilnya.</p>
-      <div class="btnrow"><button class="btn wide" data-act="diagFile">Tes pilih file</button><button class="btn ghost wide" data-act="diagCopy">Salin</button></div>`;
+      <div class="btnrow"><button class="btn wide" data-act="diagFile">Tes pilih file</button>
+        ${UI.diag && UI.diag.file ? '<button class="btn wide" data-act="diagOpenFile">Tes buka file</button>' : ''}
+        <button class="btn ghost wide" data-act="diagCopy">Salin</button></div>`;
   }
   ACT.diagOpen = () => { UI.diag = UI.diag || {}; openSheet(sheet()); };
   ACT.diagCopy = () => A1O.copyText(text(), 'Info');
@@ -59,15 +61,26 @@
       window.onDocPicked = keep;
       let f = null;
       try { f = JSON.parse(json); } catch (e) { f = null; }
+      UI.diag.file = f && !f.cancel && f.u ? f : null;
       UI.diag.last = !f ? 'jawabannya nggak kebaca'
         : f.cancel ? 'dibatalin (nggak ada yang dipilih)'
-          : `oke — ${f.n || '?'} · ${f.m || 'tanpa tipe'} · ${String(f.u || '').slice(0, 42)}`;
+          : `${f.k ? 'oke, DISALIN ke aplikasi' : 'oke, tapi CUMA LINK (kegedean / nggak kebaca)'} — ${f.n || '?'} · ${f.m || 'tanpa tipe'}${f.size ? ' · ' + Math.round(f.size / 1024) + ' KB' : ''}`;
       openSheet(sheet());
     };
     setTimeout(() => { if (!answered) { window.onDocPicked = keep; UI.diag.last = 'pemilih file nggak jawab dalam 2 menit'; } }, 120000);
     UI.diag.last = 'nunggu kamu milih file…';
     closeSheet();
     try { BRIDGE.aioPickDoc(); } catch (e) { window.onDocPicked = keep; UI.diag.last = 'pemilih file nggak kebuka: ' + (e && e.message ? e.message : e); openSheet(sheet()); }
+  };
+
+  /** Opens the copy the test just made, which is the one step a phone alone can prove. */
+  ACT.diagOpenFile = () => {
+    const f = UI.diag && UI.diag.file;
+    if (!f) return;
+    if (!has('aioOpenDoc')) { UI.diag.last = 'aioOpenDoc nggak ada di versi ini'; return openSheet(sheet()); }
+    UI.diag.last = (UI.diag.last || '') + (f.k ? ' · nyoba buka salinannya…' : ' · nyoba buka file aslinya…');
+    closeSheet();
+    try { BRIDGE.aioOpenDoc(f.u, f.m || '', f.k || ''); } catch (e) { UI.diag.last = 'gagal buka: ' + (e && e.message ? e.message : e); openSheet(sheet()); }
   };
 
   /* A row at the bottom of Lainnya, under the other settings. */
