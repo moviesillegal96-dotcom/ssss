@@ -464,3 +464,20 @@ body[data-page="more"] { --pcover: var(--cv-more); }
 .nt-file .grow { white-space: normal; overflow: visible; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; padding-top: 2px; }
 .nt-file .grow small { display: block; -webkit-line-clamp: 1; color: var(--muted); font-size: 12px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nt-file.withpic .grow { -webkit-line-clamp: 3; padding-top: 4px; }
+
+/* ---------- Kategori di tab To-Do (tampilan saja) ---------- */
+.tcat { margin: 0 0 2px; }
+.tcat + .tcat { margin-top: 10px; }
+.tcath {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 7px 4px 7px 2px; margin: 0; border: 0; background: none;
+  font: inherit; color: var(--muted); text-align: left; cursor: pointer;
+  border-bottom: 1px solid var(--line);
+}
+.tcath b { font-size: 12.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.tcath .ci { font-size: 13px; line-height: 1; }
+.tcath .count { margin-left: auto; font-size: 11.5px; }
+.tcath .caret { width: 14px; text-align: center; font-size: 13px; opacity: .55; }
+.tcath:active { background: var(--soft); border-radius: 6px; }
+.tcat.shut .tcath { border-bottom-color: transparent; }
+.tcat > .it:first-of-type { border-top: 0; }

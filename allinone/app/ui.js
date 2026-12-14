@@ -164,12 +164,56 @@ function todoRow(t, when) {
     ${t.done ? '' : moves.map(([to, label]) => `<button class="nb" data-act="todoMove" data-id="${t.id}" data-to="${to}">${label}</button>`).join('')}
     <button class="x" data-act="todoDel" data-id="${t.id}" aria-label="Hapus">×</button></div>`;
 }
+/* --- Kategori di tab To-Do -------------------------------------------------
+   Cuma buat tampilan: baris-barisnya tetap di tempat masing-masing, nggak ada
+   yang dipindah, nggak ada data yang berubah. Judul *X* di baris pertama sebuah
+   to-do dipakai buat naruh dia di bawah kepala kategori yang pas. */
+const TODO_CATS = [
+  ['Harian', '\u{1F5D3}\u{FE0F}', ['TO-DO', 'TO-DO BESOK', 'LAIN-LAIN']],
+  ['Rumah & urusan', '\u{1F3E0}', ['RUMAH & BARANG', 'URUSAN & ADMIN', 'KELUARGA']],
+  ['Belajar', '\u{1F4DA}', ['BELAJAR', 'CARA BELAJAR']],
+  ['Diri', '\u{1F331}', ['SIKAP & PENGEMBANGAN DIRI', 'MINDSET', 'TIDUR & MAKAN', 'GYM & DIET']],
+  ['Inget', '\u{1F4CC}', ['INGET', 'REMINDER']],
+];
+const CAT_OF = (() => { const m = {}; for (const [name, icon, keys] of TODO_CATS) for (const k of keys) m[k] = [name, icon]; return m; })();
+function todoHead(t) {
+  const first = String(t.x).split('\n').map((l) => l.trim()).find(Boolean) || '';
+  const m = first.match(/^\*(.+)\*$/);
+  return m && m[1].length <= 42 ? m[1].trim().toUpperCase() : '';
+}
+function todoCat(t) {
+  const h = todoHead(t);
+  if (!h) return ['Cepat', '\u26A1'];
+  if (/^LINK\b/.test(h)) return ['Link', '\u{1F517}'];
+  return CAT_OF[h] || ['Lainnya', '\u{1F4C1}'];
+}
+const CAT_ORDER = ['Cepat'].concat(TODO_CATS.map((c) => c[0]), ['Lainnya', 'Link']);
+/** Renders the rows with a category head above each run. Order inside a category
+ *  is the order they already have, so nothing jumps around. */
+function todoGrouped(list, when) {
+  if (list.length <= 6) return list.map((t) => todoRow(t, when)).join('');
+  const by = new Map();
+  for (const t of list) { const [name, icon] = todoCat(t); if (!by.has(name)) by.set(name, { icon, list: [] }); by.get(name).list.push(t); }
+  const names = [...by.keys()].sort((a, b) => {
+    const ia = CAT_ORDER.indexOf(a), ib = CAT_ORDER.indexOf(b);
+    return (ia < 0 ? 98 : ia) - (ib < 0 ? 98 : ib);
+  });
+  if (names.length < 2) return list.map((t) => todoRow(t, when)).join('');
+  return names.map((name) => {
+    const g = by.get(name), key = 'c' + when + name, shut = !!(S.tcat || {})[key];
+    const done = g.list.filter((t) => t.done).length;
+    return `<div class="tcat${shut ? ' shut' : ''}"><button class="tcath" data-act="todoCat" data-key="${esc(key)}">
+      <span class="ci">${g.icon}</span><b>${esc(name)}</b><span class="count${done === g.list.length ? ' full' : ''}">${done}/${g.list.length}</span><span class="caret">${shut ? '\u25B8' : '\u25BE'}</span></button>
+      ${shut ? '' : g.list.map((t) => todoRow(t, when)).join('')}</div>`;
+  }).join('');
+}
+ACT.todoCat = (el) => { const k = el.dataset.key, m = (S.tcat = S.tcat || {}); if (m[k]) delete m[k]; else m[k] = 1; save(); render(); };
 function todoCard(when) {
   const ds = when === 'besok' ? ymd(addDays(new Date(), 1)) : todayStr();
   const list = todosOn(ds), done = list.filter((t) => t.done).length;
   const besok = when === 'besok';
   return `<section class="card"><header><h3>${besok ? '🌤️ To-do besok' : '🌙 To-do malam ini'}</h3>${list.length ? `<span class="count${done === list.length ? ' full' : ''}">${done}/${list.length}</span><button class="link" data-act="copyTodos" data-when="${when}">Salin</button>` : ''}</header>
-    ${list.length ? list.map((t) => todoRow(t, when)).join('') : `<p class="muted small">${besok ? 'Belum ada. Catat sekarang biar besok nggak lupa.' : 'Belum ada. Apa yang harus beres malam ini?'}</p>`}
+    ${list.length ? todoGrouped(list, when) : `<p class="muted small">${besok ? 'Belum ada. Catat sekarang biar besok nggak lupa.' : 'Belum ada. Apa yang harus beres malam ini?'}</p>`}
     <form class="add" data-form="todo" data-when="${when}"><input name="x" placeholder="${besok ? 'Tambah buat besok…' : 'Tambah buat malam ini…'}" autocomplete="off" enterkeyhint="done"><button aria-label="Tambah">＋</button></form></section>`;
 }
 /** To-dos set for a day after tomorrow. Without this they would sit in the app unseen until that day came round. */

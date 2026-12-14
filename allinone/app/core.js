@@ -71,6 +71,7 @@ function defaultState() {
     nts: [],          // Catatan: free notes with tick-boxes (see notes.js)
     ntf: [],          // folders for those notes
     ntp: [],          // single lines pinned out of those notes
+    tcat: {},         // which To-Do categories the user has folded shut
     reminders: defaultReminders(),
     settings: { name: DATA.owner || '', theme: 'auto', snooze: 30, todoTime: '19:00', notif: true, gradeTarget: 0, onboarded: false },
   };
@@ -146,12 +147,15 @@ function loadState() {
   // still exactly as it was shipped takes the new wording, one that has been changed on the phone is left alone.
   const L = DATA.todoList;
   if (L && L.key && !seenTodo.includes(L.key)) {
+    // Whether the phone already has the list this update was built on has to be read BEFORE recording anything,
+    // or every phone looks like it has it and the list is never installed whole.
+    const hadBase = !!L.base && seenTodo.includes(L.base);
     seenTodo.push(L.key);
     // Taking a list whole also means taking what it was built on, so the next update can be merged in rather
     // than replacing everything again.
     if (L.base && !seenTodo.includes(L.base)) seenTodo.push(L.base);
     const headOf = (x) => String(x).split('\n')[0].trim();
-    if (L.base && seenTodo.includes(L.base)) {
+    if (hadBase) {
       // Only what this update adds is put in, at the end of the entry it belongs to. Everything already there is
       // left exactly as it is, whether or not it has been changed on the phone, so no edit is ever written over.
       for (const t of L.todos) {
