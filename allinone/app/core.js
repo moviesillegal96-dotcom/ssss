@@ -83,7 +83,8 @@ const strHash = (x) => { let h = 5381; const t = String(x); for (let i = 0; i < 
 function loadState() {
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { raw = null; }
-  if (!(raw && raw.v === 1) && DATA.backup) raw = JSON.parse(JSON.stringify(DATA.backup));   // first start: the backup bundled with this build
+  const stored = !!(raw && raw.v === 1);
+  if (!stored && DATA.backup) raw = JSON.parse(JSON.stringify(DATA.backup));   // first start: the backup bundled with this build
   S = Object.assign(defaultState(), raw && raw.v === 1 ? raw : {});
   S.settings = Object.assign(defaultState().settings, S.settings || {});
   S.lock = S.lock || null;
@@ -175,7 +176,8 @@ function loadState() {
   }
   pruneOld();
   // Anything this build handed over is written out now, so closing the app straight away cannot lose it.
-  if (seeded) saveNow();
+  // A first start counts too: without this the bundled backup stays in memory only until something is tapped.
+  if (seeded || !stored) saveNow();
 }
 
 /** Sample entries for a demo build, with dates relative to the first start. */

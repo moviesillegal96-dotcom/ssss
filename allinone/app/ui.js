@@ -190,7 +190,7 @@ function todoCat(t) {
 const CAT_ORDER = ['Cepat'].concat(TODO_CATS.map((c) => c[0]), ['Lainnya', 'Link']);
 /** Renders the rows with a category head above each run. Order inside a category
  *  is the order they already have, so nothing jumps around. */
-function todoGrouped(list, when) {
+function todoGrouped(list, when, keyFor) {
   if (list.length <= 6) return list.map((t) => todoRow(t, when)).join('');
   const by = new Map();
   for (const t of list) { const [name, icon] = todoCat(t); if (!by.has(name)) by.set(name, { icon, list: [] }); by.get(name).list.push(t); }
@@ -200,7 +200,7 @@ function todoGrouped(list, when) {
   });
   if (names.length < 2) return list.map((t) => todoRow(t, when)).join('');
   return names.map((name) => {
-    const g = by.get(name), key = 'c' + when + name, shut = !!(S.tcat || {})[key];
+    const g = by.get(name), key = 'c' + (keyFor || when) + name, shut = !!(S.tcat || {})[key];
     const done = g.list.filter((t) => t.done).length;
     return `<div class="tcat${shut ? ' shut' : ''}"><button class="tcath" data-act="todoCat" data-key="${esc(key)}">
       <span class="ci">${g.icon}</span><b>${esc(name)}</b><span class="count${done === g.list.length ? ' full' : ''}">${done}/${g.list.length}</span><span class="caret">${shut ? '\u25B8' : '\u25BE'}</span></button>
@@ -222,11 +222,13 @@ function laterCard() {
   const list = S.todos.filter((t) => t.date > after).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   if (!list.length) return '';
   const done = list.filter((t) => t.done).length;
-  let body = '', day = '';
+  let body = '', day = '', run = [];
+  const flush = () => { if (run.length) body += todoGrouped(run, 'nanti', 'nanti' + day); run = []; };
   for (const t of list) {
-    if (t.date !== day) { day = t.date; body += `<p class="datehead">${longDate(parseYmd(day))}</p>`; }
-    body += todoRow(t, 'nanti');
+    if (t.date !== day) { flush(); day = t.date; body += `<p class="datehead">${longDate(parseYmd(day))}</p>`; }
+    run.push(t);
   }
+  flush();
   return `<section class="card"><header><h3>📆 Nanti</h3><span class="count${list.length && done === list.length ? ' full' : ''}">${done}/${list.length}</span></header>${body}</section>`;
 }
 
@@ -234,7 +236,7 @@ function trashCard() { return ''; }   // the To-Do tab's "Baru dihapus" card: fi
 function overdueCard() {
   const list = todosOverdue();
   if (!list.length) return '';
-  return `<section class="card"><header><h3>⏳ Belum selesai kemarin</h3><span class="count">${list.length}</span><button class="link" data-act="copyOverdue">Salin</button></header>${list.map((t) => todoRow(t, 'lewat')).join('')}</section>`;
+  return `<section class="card"><header><h3>⏳ Belum selesai kemarin</h3><span class="count">${list.length}</span><button class="link" data-act="copyOverdue">Salin</button></header>${todoGrouped(list, 'lewat')}</section>`;
 }
 
 const DAY_NAMES_ID = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
