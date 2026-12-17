@@ -65,14 +65,27 @@
   /** The section cut into groups at its headings: { title, items: [{ i, html }] }. */
   function groups(section) {
     const out = [];
-    let g = { title: '', items: [] };
+    let g = { title: '', items: [], kinds: [] };
     section.blocks.forEach((b, i) => {
-      if (b.t === 'h') { if (g.items.length || g.title) out.push(g); g = { title: b.x.replace(/\s+/g, ' ').trim(), items: [] }; return; }
-      for (const html of rows(b)) if (html) g.items.push({ i, html });
+      if (b.t === 'h') { if (g.items.length || g.title) out.push(g); g = { title: b.x.replace(/\s+/g, ' ').trim(), items: [], kinds: [] }; return; }
+      const got = rows(b).filter(Boolean);
+      if (got.length) g.kinds.push(b.t);
+      for (const html of got) g.items.push({ i, html });
     });
     out.push(g);
     return out.filter((x) => x.items.length);
   }
+
+  /* ---------- rewriting a group in your own words ----------
+     The All in 1 comes from the workbook and cannot be changed there, so a group the user rewrites is kept
+     beside it as his own text and shown in its place. Only groups made of plain text lines can be rewritten:
+     tables, tick-lists and the schedule would lose what they are if they were flattened into lines. The
+     original is never touched, so "Kembalikan asli" always has something to go back to. */
+  const TEXTY = ['p', 'note', 'ul'];
+  const canEdit = (g) => g.kinds.length > 0 && g.kinds.every((k) => TEXTY.includes(k));
+  const libKey = (sid, gi) => sid + '#' + gi;
+  const libOwn = (key) => (S.lib || {})[key];
+  const libLines = (key) => String(libOwn(key).x).split('\n').map((x) => x.trim()).filter(Boolean);
 
   /** A folded group: name, line count and the first line; open, its lines (body). */
   const SHOW = 12;              // an open group shows this many lines until "Lihat semua"
@@ -99,9 +112,21 @@
       const key = 'cg|' + section.id + '|' + gi;
       // Lines before the first heading are the section's intro: shown as they are when short.
       if (!g.title && gi === 0 && g.items.length <= 4) { html += `<div class="cg open intro"><div class="cgb">${wrap(g.items)}</div></div>`; return; }
-      const shown = gi === focusGroup || UI.open['all|' + key] ? g.items : g.items.length <= SHOW + 3 ? g.items : g.items.slice(0, SHOW);
-      const more = shown.length < g.items.length ? `<div class="cr cx"><button class="link" data-act="cgMore" data-key="${esc(key)}">Lihat semua (${g.items.length})</button></div>` : '';
-      html += groupHtml(key, g.title || 'Catatan', g.items, isOpen(key, g.items.length, gi === focusGroup || gs.length === 1), '', wrap(shown) + more);
+      const lk = libKey(section.id, gi), own = libOwn(lk);
+      if (UI.ledit === lk) {
+        const txt = own ? own.x : g.items.map((x) => plain(x.html).replace(/\s+/g, ' ').trim()).join('\n');
+        const body = `<textarea class="td-body" data-input="libbody" data-key="${esc(lk)}" placeholder="Satu baris satu poin…">${esc(txt)}</textarea>
+          <div class="edrow"><span class="muted small">Kesimpen sendiri</span>${own ? `<button class="nb" data-act="libReset" data-key="${esc(lk)}">Kembalikan asli</button>` : ''}<button class="nb" data-act="libDone">Selesai</button></div>`;
+        html += groupHtml(key, g.title || 'Catatan', g.items, true, '', body);
+        return;
+      }
+      const items = own ? libLines(lk).map((x) => ({ html: line(rich(x)) })) : g.items;
+      const shown = gi === focusGroup || UI.open['all|' + key] ? items : items.length <= SHOW + 3 ? items : items.slice(0, SHOW);
+      const more = shown.length < items.length ? `<div class="cr cx"><button class="link" data-act="cgMore" data-key="${esc(key)}">Lihat semua (${items.length})</button></div>` : '';
+      const tools = own || canEdit(g)
+        ? `<div class="cr cx ctools"><button data-act="libEdit" data-key="${esc(lk)}">✎ Ubah</button>${own ? `<button data-act="libReset" data-key="${esc(lk)}">Kembalikan asli</button>` : ''}</div>`
+        : '';
+      html += groupHtml(key, g.title || 'Catatan', items, isOpen(key, items.length, gi === focusGroup || gs.length === 1), '', (own ? shown.map((x) => x.html).join('') : wrap(shown)) + more + tools);
     });
     // Notes filed by "Tempel catatan" / quick add, and the section's own extra notes.
     S.pasted.filter((p) => p.sec === section.id).forEach((p, pi) => {
@@ -160,5 +185,22 @@
   };
   ACT.clamp = (el) => el.classList.toggle('open');
   ACT.cgMore = (el) => { UI.open['all|' + el.dataset.key] = true; render(); };
+  ACT.libEdit = (el) => {
+    UI.ledit = el.dataset.key; UI.open['all|cg|' + el.dataset.key.split('#')[0] + '|' + el.dataset.key.split('#')[1]] = true; render();
+    setTimeout(() => { const t = $('.td-body'); if (t) { boxFit(t, 160); t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 50);
+  };
+  ACT.libDone = () => {
+    const k = UI.ledit, own = libOwn(k);
+    // Rewritten to nothing means "put the original back", not "leave an empty group".
+    if (own && !String(own.x).trim()) delete S.lib[k];
+    UI.ledit = null; saveNow(); render();
+  };
+  ACT.libReset = (el) => {
+    const k = el.dataset.key, own = libOwn(k);
+    if (!own) { UI.ledit = null; return render(); }
+    delete S.lib[k];
+    UI.ledit = null;
+    trashed('libtext', { k, x: own.x }, own.x, 'All in 1 · ' + ((SECTIONS[k.split('#')[0]] ? titleCase(SECTIONS[k.split('#')[0]].section.title) : 'tulisan sendiri')), 'Dikembalikan ke aslinya');
+  };
   ACT.libFull = () => { S.settings.libFull = !S.settings.libFull; save({ sync: false }); render(); window.scrollTo(0, 0); };
 })();

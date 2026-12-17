@@ -35,7 +35,7 @@ const UI = {
   tab: 'today', stack: [], scroll: [],
   cal: { sel: todayStr(), start: todayStr(), mode: 'week', month: todayStr().slice(0, 7) },
   rem: null, open: {}, edit: {}, q: '', dayTab: 0, draft: null, draftId: null,
-  todoSeg: 'todo', undo: null,
+  todoSeg: 'todo', undo: null, tedit: null, ledit: null,
   dl: { text: '', due: '', fast: false, editId: null, filter: 'all', doneOpen: false },
 };
 const VIEWS = {}, ACT = {}, FORMS = {}, CHANGE = {};
@@ -151,8 +151,29 @@ function reminderCard() {
     <ul>${r.lines.map((l) => `<li>${rich(l)}</li>`).join('')}</ul></section>`;
 }
 
+/** Sizes a writing box to its text without the page jumping under the caret. Shared by To-Do and All in 1;
+ *  Catatan has its own copy from before this existed. */
+function boxFit(t, min) {
+  if (!t) return;
+  const cap = parseFloat(getComputedStyle(t).maxHeight) || Infinity;
+  if (t.offsetHeight >= cap && t.scrollHeight > cap) return;   // as tall as it may be: it scrolls inside now
+  const y = window.scrollY, keep = t.scrollTop, want = t.style.height;
+  t.style.height = 'auto';
+  const h = Math.max(min || 120, t.scrollHeight) + 'px';
+  t.style.height = h;
+  t.scrollTop = keep;
+  if (want !== h || window.scrollY !== y) window.scrollTo(window.scrollX, y);
+}
+
 const TODO_LINES = 5;        // how much of a long to-do is shown before it has to be opened
 function todoRow(t, when) {
+  // Being changed: the whole entry opens as one writing box, so a line can be fixed without deleting the entry.
+  if (UI.tedit === t.id) {
+    return `<div class="it editing"><div class="tx">
+      <textarea class="td-body" data-input="tdbody" data-id="${t.id}" placeholder="Tulis di sini…">${esc(t.x)}</textarea>
+      <div class="edrow"><span class="muted small">Kesimpen sendiri</span><button class="nb" data-act="todoEditDone">Selesai</button></div>
+    </div></div>`;
+  }
   const moves = when === 'besok' ? [['malam', '← Malam ini']] : when === 'malam' ? [['besok', 'Besok →']] : [['malam', 'Malam ini'], ['besok', 'Besok']];
   // A to-do that holds a whole list is folded down to its first lines, so the tab stays readable.
   const rows = String(t.x).split('\n').filter((l) => l.trim()).length;
@@ -161,6 +182,7 @@ function todoRow(t, when) {
   return `<div class="it${t.done ? ' done' : ''}"><button class="ck" data-act="todoToggle" data-id="${t.id}" aria-label="Selesai"></button>
     <div class="tx" data-act="todoToggle" data-id="${t.id}"><span class="t">${body}</span>${when === 'lewat' ? `<span class="meta">dari ${shortDate(parseYmd(t.date))}</span>` : ''}</div>
     ${long ? `<button class="nb more" data-act="toggleOpen" data-key="t${t.id}">${open ? 'Tutup' : '+' + (rows - TODO_LINES)}</button>` : ''}
+    <button class="nb ed" data-act="todoEdit" data-id="${t.id}" aria-label="Ubah">✎</button>
     ${t.done ? '' : moves.map(([to, label]) => `<button class="nb" data-act="todoMove" data-id="${t.id}" data-to="${to}">${label}</button>`).join('')}
     <button class="x" data-act="todoDel" data-id="${t.id}" aria-label="Hapus">×</button></div>`;
 }
@@ -731,6 +753,16 @@ ACT.todoMove = (el) => {
 FORMS.todo = (f) => { addTodo(f.elements.x.value, f.dataset.when); render(); const again = $(`form[data-form="todo"][data-when="${f.dataset.when}"] input`); if (again) again.focus(); };
 
 ACT.todoSeg = (el) => { UI.todoSeg = el.dataset.k; render(); window.scrollTo(0, 0); };
+ACT.todoEdit = (el) => {
+  UI.tedit = el.dataset.id; UI.open['t' + el.dataset.id] = true; render();
+  setTimeout(() => { const t = $('.td-body'); if (t) { boxFit(t, 120); t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 50);
+};
+ACT.todoEditDone = () => {
+  const t = S.todos.find((x) => x.id === UI.tedit);
+  // An entry emptied to nothing would be a row with no text and no way back, so it goes to Baru dihapus instead.
+  if (t && !String(t.x).trim()) { UI.tedit = null; return ACT.todoDel({ dataset: { id: t.id } }); }
+  UI.tedit = null; saveNow(); render();
+};
 ACT.openDeadlines = () => { UI.stack = []; UI.scroll = []; UI.tab = 'todo'; UI.todoSeg = 'deadline'; render(); window.scrollTo(0, 0); };
 ACT.undo = () => { const fn = UI.undo; UI.undo = null; $('#toast').classList.remove('show'); if (fn) { fn(); save(); render(); } };
 const dlKeep = () => { const t = $('textarea[data-input="dlText"]'); if (t) UI.dl.text = t.value; };
@@ -935,6 +967,16 @@ document.addEventListener('keydown', (ev) => {
   if (ev.target.dataset && ev.target.dataset.input === 'dlText' && ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); ev.target.form.requestSubmit(); }
 });
 document.addEventListener('input', (ev) => {
+  if (ev.target.dataset && ev.target.dataset.input === 'tdbody') {
+    const t = S.todos.find((x) => x.id === ev.target.dataset.id);
+    if (t) { t.x = ev.target.value; save({ sync: false }); }
+    return boxFit(ev.target, 120);
+  }
+  if (ev.target.dataset && ev.target.dataset.input === 'libbody') {
+    (S.lib = S.lib || {})[ev.target.dataset.key] = { x: ev.target.value, at: Date.now() };
+    save({ sync: false });
+    return boxFit(ev.target, 160);
+  }
   if (ev.target.dataset && ev.target.dataset.input === 'dlText') { UI.dl.text = ev.target.value; return; }
   if (ev.target.dataset && ev.target.dataset.input === 'search') { UI.q = ev.target.value; $('#libbody').innerHTML = libBody(); }
 });

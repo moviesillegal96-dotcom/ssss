@@ -72,6 +72,7 @@ function defaultState() {
     ntf: [],          // folders for those notes
     ntp: [],          // single lines pinned out of those notes
     tcat: {},         // which To-Do categories the user has folded shut
+    lib: {},          // All in 1 groups the user has rewritten in his own words
     reminders: defaultReminders(),
     settings: { name: DATA.owner || '', theme: 'auto', snooze: 30, todoTime: '19:00', notif: true, gradeTarget: 0, onboarded: false },
   };

@@ -20,6 +20,10 @@
   K.pasted = { icon: '📋', name: 'Catatan tempel', restore: (d) => { if (!S.pasted.some((g) => g.id === d.g.id)) putBack(S.pasted, d.i, d.g); return true; } };
   K.grade = { icon: '🎓', name: 'Nilai', restore: (g, i) => { if (!S.grades.some((x) => x.id === g.id)) putBack(S.grades, i, g); return true; } };
   K.reminder = { icon: '🔔', name: 'Pengingat', restore: (d) => { if (!S.reminders.some((r) => r.id === d.r.id)) putBack(S.reminders, d.i, d.r); return true; } };
+  K.libtext = {
+    icon: '✎', name: 'Tulisan All in 1',
+    restore: (d) => { (S.lib = S.lib || {})[d.k] = { x: d.x }; return true; },
+  };
   K.remline = {
     icon: '🔔', name: 'Kalimat pengingat',
     restore: (d) => { const r = S.reminders.find((x) => x.id === d.rid); if (!r) return 'Pengingat ' + d.label + ' sudah dihapus — pulihkan pengingatnya dulu'; putBack(r.lines, d.i, d.x); return true; },

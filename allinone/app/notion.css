@@ -481,3 +481,23 @@ body[data-page="more"] { --pcover: var(--cv-more); }
 .tcath:active { background: var(--soft); border-radius: 6px; }
 .tcat.shut .tcath { border-bottom-color: transparent; }
 .tcat > .it:first-of-type { border-top: 0; }
+
+/* ---------- Mengubah isi langsung: To-Do dan All in 1 ---------- */
+.td-body {
+  display: block; width: 100%; box-sizing: border-box;
+  min-height: 120px; max-height: max(160px, calc(100dvh - 300px));
+  padding: 10px 12px; margin: 2px 0 0;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--card); color: var(--ink);
+  font: inherit; line-height: 1.55; resize: none;
+  overflow-y: auto; overscroll-behavior: contain;
+}
+@supports not (height: 100dvh) { .td-body { max-height: max(160px, calc(100vh - 300px)); } }
+.td-body:focus { outline: none; border-color: var(--brand); }
+.edrow { display: flex; align-items: center; gap: 8px; padding: 8px 2px 2px; }
+.edrow .nb { margin-left: auto; }
+.edrow .nb + .nb { margin-left: 0; }
+.it.editing { display: block; padding: 6px 0 10px; }
+.it.editing .tx { display: block; }
+.nb.ed { font-size: 13px; padding: 2px 7px; opacity: .75; }
+.ctools button { font: inherit; font-size: 12.5px; }
