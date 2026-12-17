@@ -119,6 +119,34 @@ final class Attachments {
         return id;
     }
 
+    /**
+     * Puts a copy back under the id it had, from a backup. Unlike keep() the id is given rather than made, so a
+     * note restored from the same backup still points at it. An id that is not ours, or bytes that are too big,
+     * are refused; an id already here is left alone, so restoring twice cannot lose a newer copy.
+     *
+     * @return true when the copy is there afterwards.
+     */
+    static boolean restore(Context c, String id, byte[] bytes, String name, String mime) {
+        if (!safe(id) || bytes == null || bytes.length > MAX_ONE) return false;
+        File f = new File(dir(c), id);
+        if (f.isFile() && f.length() > 0) return true;
+        if (total(c) + bytes.length > MAX_ALL) return false;
+        try (OutputStream out = new FileOutputStream(f)) {
+            out.write(bytes);
+        } catch (IOException e) {
+            f.delete();
+            return false;
+        }
+        try (Writer w = new FileWriter(new File(dir(c), id + ".meta"))) {
+            w.write((name == null || name.isEmpty() ? "File" : name.replace('\n', ' ')) + "\n"
+                    + (mime == null ? "" : mime.replace('\n', ' ')) + "\n");
+        } catch (IOException e) {
+            f.delete();
+            return false;
+        }
+        return true;
+    }
+
     /** Throws away every kept file the app no longer points at. The page says which ones it still uses. */
     static int keepOnly(Context c, String idsJson) {
         Set<String> live = new HashSet<>();

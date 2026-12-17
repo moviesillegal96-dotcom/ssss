@@ -181,10 +181,24 @@ function todoHead(t) {
   const m = first.match(/^\*(.+)\*$/);
   return m && m[1].length <= 42 ? m[1].trim().toUpperCase() : '';
 }
+const CAT_LINK = ['Link', '\u{1F517}'];
+const SITE_HEAD = /^(LINK\b|INSTAGRAM$|IG$|TIKTOK$|TIK TOK$|YOUTUBE$|YT$|FACEBOOK$|FB$|THREADS$|CANVA$|SHOPEE$|PINTEREST$|TWITTER$|X$)/;
+/** A to-do with no heading of its own: read it off what the entry is, so it still lands in a category
+ *  without being moved out of the card it is in. */
+function looseCat(t) {
+  const lines = String(t.x).split('\n').map((l) => l.replace(/^[\u2022\-*]\s*/, '').trim()).filter(Boolean);
+  if (lines.length && lines.every((l) => /^https?:\/\/\S+$/.test(l))) return CAT_LINK;
+  return ['Cepat', '\u26A1'];
+}
 function todoCat(t) {
   const h = todoHead(t);
-  if (!h) return ['Cepat', '\u26A1'];
-  if (/^LINK\b/.test(h)) return ['Link', '\u{1F517}'];
+  if (!h) return looseCat(t);
+  if (SITE_HEAD.test(h)) return CAT_LINK;
+  if (/\b(DAILY|RUTIN|HARIAN)\b/.test(h)) return ['Harian', '\u{1F5D3}\u{FE0F}'];
+  if (/\b(BELAJAR|SEKOLAH|STUDY|TUGAS)\b/.test(h)) return ['Belajar', '\u{1F4DA}'];
+  if (/\b(GYM|DIET|TIDUR|MAKAN|MINDSET|SIKAP)\b/.test(h)) return ['Diri', '\u{1F331}'];
+  if (/\b(INGET|INGAT|REMINDER)\b/.test(h)) return ['Inget', '\u{1F4CC}'];
+  if (/\b(RUMAH|BARANG|URUSAN|ADMIN|KELUARGA)\b/.test(h)) return ['Rumah & urusan', '\u{1F3E0}'];
   return CAT_OF[h] || ['Lainnya', '\u{1F4C1}'];
 }
 const CAT_ORDER = ['Cepat'].concat(TODO_CATS.map((c) => c[0]), ['Lainnya', 'Link']);
@@ -866,12 +880,30 @@ ACT.onboardDone = () => { S.settings.onboarded = true; save({ sync: false }); cl
 
 ACT.exportData = () => {
   const text = exportData(), name = 'a1o-backup-' + todayStr() + '.json';
+  // The kept copies of attached files go into the backup too, so a restore still has the photos and documents.
+  // Their bytes never pass through here: only the ids do, and Android writes the bytes straight from disk.
+  if (BRIDGE && BRIDGE.aioSaveBackup && window.Notes) {
+    const ids = [...new Set(Notes.liveFiles())];
+    savedFiles = ids.length;
+    return BRIDGE.aioSaveBackup(name, text, JSON.stringify(ids));
+  }
+  savedFiles = 0;
   if (BRIDGE && BRIDGE.aioSaveFile) return BRIDGE.aioSaveFile(name, text);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click();
 };
-function doImport(text) {
-  try { importData(text); applyTheme(); closeSheet(); render(); toast('Backup dipulihkan'); } catch (e) { toast(e.message || 'File backup tidak valid'); }
+let savedFiles = 0;
+/**
+ * @param text  the backup, without the copies of the files it carried
+ * @param err   'besar' when the file was too big to read whole; nothing was changed
+ * @param kept  how many file copies were put back
+ */
+function doImport(text, err, kept) {
+  if (err === 'besar') return toast('File backup-nya kebesaran buat dibuka');
+  try {
+    importData(text); applyTheme(); closeSheet(); render();
+    toast(kept ? 'Backup dipulihkan · ' + kept + ' file ikut balik' : 'Backup dipulihkan');
+  } catch (e) { toast(e.message || 'File backup tidak valid'); }
 }
 ACT.importData = () => {
   if (BRIDGE && BRIDGE.aioPickFile) return BRIDGE.aioPickFile();
@@ -913,6 +945,6 @@ window.onAndroidBack = back;
 window.onNativeResults = () => { if (takeNativeResults()) refresh(); };
 window.onNativeOpen = () => { closeSheet(); UI.stack = []; UI.scroll = []; UI.tab = 'today'; takeNativeResults(); render(); window.scrollTo(0, 0); };
 window.onNotifPermission = () => { syncNotifications(); refresh(); };
-window.onFilePicked = (text) => doImport(text);
-window.onFileSaved = (ok) => toast(ok ? 'Backup tersimpan' : 'Backup batal disimpan');
+window.onFilePicked = (text, err, kept) => doImport(text, err, kept);
+window.onFileSaved = (ok) => toast(ok ? (savedFiles ? 'Backup tersimpan · ' + savedFiles + ' file ikut' : 'Backup tersimpan') : 'Backup batal disimpan');
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { takeNativeResults(); refresh(); syncNotifications(); } });

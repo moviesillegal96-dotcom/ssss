@@ -11,6 +11,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
+import android.util.Base64;
+import android.util.Base64OutputStream;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
@@ -28,7 +30,10 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.FileOutputStream;
 import java.io.OutputStream;
+import java.io.BufferedOutputStream;
+import org.json.JSONArray;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
@@ -51,6 +56,7 @@ public class MainActivity extends Activity {
     private static MainActivity current;
 
     private String pendingSave;
+    private String pendingFiles;
     private WebView web;
 
     @Override
@@ -221,16 +227,28 @@ public class MainActivity extends Activity {
         /** Lets the user choose where to save a text file (the backup). */
         @JavascriptInterface
         public void aioSaveFile(final String name, final String text) {
+            aioSaveBackup(name, text, null);
+        }
+
+        /**
+         * Saves a backup that carries the app's copies of the attached files, so a restore on another phone
+         * still has the photos and documents. The page passes the ids it still points at; their bytes are
+         * written straight from disk, never through the page. With no ids this is the plain backup.
+         */
+        @JavascriptInterface
+        public void aioSaveBackup(final String name, final String text, final String idsJson) {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
                     pendingSave = text;
+                    pendingFiles = idsJson;
                     Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                             .setType("application/json").putExtra(Intent.EXTRA_TITLE, name);
                     try {
                         startActivityForResult(i, REQ_SAVE_FILE);
                     } catch (ActivityNotFoundException e) {
                         pendingSave = null;
+                        pendingFiles = null;
                         callJs("window.onFileSaved && window.onFileSaved(false)");
                     }
                 }
@@ -330,28 +348,128 @@ public class MainActivity extends Activity {
 
     private void saveFile(Uri uri) {
         boolean ok = false;
-        try (OutputStream out = getContentResolver().openOutputStream(uri)) {
-            if (out != null && pendingSave != null) {
-                out.write(pendingSave.getBytes(StandardCharsets.UTF_8));
+        try (OutputStream raw = getContentResolver().openOutputStream(uri)) {
+            if (raw != null && pendingSave != null) {
+                OutputStream out = new BufferedOutputStream(raw, 65536);
+                String tail = pendingFiles == null ? null : Backup.tail(pendingSave);
+                if (tail == null) {
+                    out.write(pendingSave.getBytes(StandardCharsets.UTF_8));
+                } else {
+                    writeWithFiles(out, tail);
+                }
+                out.flush();
                 ok = true;
             }
-        } catch (IOException ignored) {
+        } catch (IOException | RuntimeException ignored) {
         }
         pendingSave = null;
+        pendingFiles = null;
         callJs("window.onFileSaved && window.onFileSaved(" + ok + ")");
+    }
+
+    /** The backup, with the bytes of every kept copy the page still points at streamed in as base64. */
+    private void writeWithFiles(OutputStream out, String tail) throws IOException {
+        out.write(Backup.head().getBytes(StandardCharsets.UTF_8));
+        boolean first = true;
+        JSONArray ids;
+        try {
+            ids = new JSONArray(pendingFiles);
+        } catch (JSONException e) {
+            ids = new JSONArray();
+        }
+        for (int i = 0; i < ids.length(); i++) {
+            String id = ids.optString(i, "");
+            File f = Attachments.file(this, id);
+            if (f == null) continue;
+            String[] about = Attachments.about(this, id);
+            out.write(Backup.entryHead(first, id, about[0], about[1]).getBytes(StandardCharsets.UTF_8));
+            first = false;
+            // The base64 stream must not close the backup when this one file ends.
+            Base64OutputStream b64 = new Base64OutputStream(new NoClose(out), Base64.NO_WRAP | Base64.NO_CLOSE);
+            try (InputStream in = new FileInputStream(f)) {
+                byte[] buf = new byte[65536];
+                for (int n; (n = in.read(buf)) > 0; ) b64.write(buf, 0, n);
+            }
+            b64.close();
+            out.write(Backup.entryTail().getBytes(StandardCharsets.UTF_8));
+        }
+        out.write('}');
+        out.write(tail.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Lets a wrapper stream be closed without closing the backup underneath it. */
+    private static final class NoClose extends OutputStream {
+        private final OutputStream out;
+
+        NoClose(OutputStream out) {
+            this.out = out;
+        }
+
+        @Override
+        public void write(int b) throws IOException {
+            out.write(b);
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) throws IOException {
+            out.write(b, off, len);
+        }
+
+        @Override
+        public void flush() throws IOException {
+            out.flush();
+        }
+
+        @Override
+        public void close() {
+        }
     }
 
     private void readFile(Uri uri) {
         StringBuilder sb = new StringBuilder();
+        boolean whole = false;
         try (InputStream in = getContentResolver().openInputStream(uri)) {
             if (in == null) return;
             BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
             char[] buf = new char[8192];
-            for (int n; (n = r.read(buf)) > 0 && sb.length() < 20000000; ) sb.append(buf, 0, n);
+            int n;
+            while ((n = r.read(buf)) > 0) {
+                if (sb.length() + n > Backup.MAX_READ) break;
+                sb.append(buf, 0, n);
+            }
+            whole = n <= 0;
         } catch (IOException e) {
             return;
         }
-        callJs("window.onFilePicked && window.onFilePicked(" + JSONObject.quote(sb.toString()) + ")");
+        // Half a backup would restore a broken state, so it is refused rather than handed over.
+        if (!whole) {
+            callJs("window.onFilePicked && window.onFilePicked('', 'besar')");
+            return;
+        }
+        String text = sb.toString();
+        int kept = takeFiles(text);
+        if (kept > 0) text = Backup.withoutFiles(text);
+        callJs("window.onFilePicked && window.onFilePicked(" + JSONObject.quote(text) + ", null, " + kept + ")");
+    }
+
+    /** Puts the copies a backup carries back into the app's own folder. Returns how many are there afterwards. */
+    private int takeFiles(String text) {
+        JSONObject files = Backup.filesIn(text);
+        if (files == null) return 0;
+        int ok = 0;
+        for (java.util.Iterator<String> it = files.keys(); it.hasNext(); ) {
+            String id = it.next();
+            JSONObject f = files.optJSONObject(id);
+            if (f == null) continue;
+            byte[] bytes;
+            try {
+                bytes = Base64.decode(f.optString("b", ""), Base64.DEFAULT);
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            if (Attachments.restore(this, id, bytes, f.optString("n", ""), f.optString("m", ""))) ok++;
+        }
+        return ok;
     }
 
     @Override

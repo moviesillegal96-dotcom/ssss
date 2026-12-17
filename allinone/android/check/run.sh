@@ -10,6 +10,7 @@ mkdir -p lib
 rm -rf out && mkdir out
 javac -nowarn -cp lib/json.jar -d out $(find src -name '*.java') \
   ../src/com/allinone/app/Notifier.java ../src/com/allinone/app/ActionReceiver.java ../src/com/allinone/app/AlarmReceiver.java \
-  ../src/com/allinone/app/Docs.java
+  ../src/com/allinone/app/Docs.java ../src/com/allinone/app/Backup.java
 java -cp out:lib/json.jar com.allinone.app.NotifierCheck
 java -cp out:lib/json.jar com.allinone.app.DocsCheck
+java -cp out:lib/json.jar com.allinone.app.BackupCheck
