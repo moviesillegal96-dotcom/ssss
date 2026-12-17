@@ -18,6 +18,8 @@
   };
   K.note = { icon: '🗒️', name: 'Catatan', restore: (d) => { putBack(S.notes[d.sec] = S.notes[d.sec] || [], d.i, d.x); return true; } };
   K.pasted = { icon: '📋', name: 'Catatan tempel', restore: (d) => { if (!S.pasted.some((g) => g.id === d.g.id)) putBack(S.pasted, d.i, d.g); return true; } };
+  // One line taken out of a pasted note while rewriting it: put back at the end of that note.
+  K.pnote = { icon: '📋', name: 'Baris catatan tempel', restore: (d) => { const g = S.pasted.find((x) => x.id === d.id); if (!g) return false; if (!g.items.includes(d.x)) g.items.push(d.x); return true; } };
   K.grade = { icon: '🎓', name: 'Nilai', restore: (g, i) => { if (!S.grades.some((x) => x.id === g.id)) putBack(S.grades, i, g); return true; } };
   K.reminder = { icon: '🔔', name: 'Pengingat', restore: (d) => { if (!S.reminders.some((r) => r.id === d.r.id)) putBack(S.reminders, d.i, d.r); return true; } };
   K.libtext = {

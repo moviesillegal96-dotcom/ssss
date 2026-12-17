@@ -125,13 +125,20 @@
       const items = own ? libLines(lk).map((x) => ({ html: line(rich(x)) })) : g.items;
       const shown = gi === focusGroup || UI.open['all|' + key] ? items : items.length <= SHOW + 3 ? items : items.slice(0, SHOW);
       const more = shown.length < items.length ? `<div class="cr cx"><button class="link" data-act="cgMore" data-key="${esc(key)}">Lihat semua (${items.length})</button></div>` : '';
-      const tools = `<div class="cr cx ctools"><button data-act="libEdit" data-key="${esc(lk)}"${plainGroup(g) || own ? '' : ' data-warn="1"'}>✎ Ubah</button>${own ? `<button data-act="libReset" data-key="${esc(lk)}">Kembalikan asli</button>` : ''}</div>`;
+      const tools = `<div class="cr cx ctools"><button data-act="libEdit" data-key="${esc(lk)}"${plainGroup(g) || own ? '' : ' data-warn="1"'}>Ubah</button>${own ? `<button data-act="libReset" data-key="${esc(lk)}">Kembalikan asli</button>` : ''}</div>`;
       html += groupHtml(key, g.title || 'Catatan', items, isOpen(key, items.length, gi === focusGroup || gs.length === 1), '', (own ? shown.map((x) => x.html).join('') : wrap(shown)) + more + tools);
     });
     // Notes filed by "Tempel catatan" / quick add, and the section's own extra notes.
     S.pasted.filter((p) => p.sec === section.id).forEach((p, pi) => {
       const key = 'cgp|' + p.id, items = p.items.map((x) => ({ html: line(rich(x)) }));
-      const tools = `<div class="cr cx ctools"><button data-act="copyPasted" data-id="${p.id}">Salin</button><button data-act="pDel" data-id="${p.id}">Hapus</button></div>`;
+      // A pasted note is the user's own writing too, so it opens as one box, a line each, like the rest.
+      if (UI.ledit === 'paste#' + p.id) {
+        html += groupHtml(key, p.title || 'Catatan', items, true, pi === 0 ? 'bpasted' : '',
+          `<textarea class="td-body" data-input="pastebody" data-id="${esc(p.id)}" placeholder="Satu baris satu poin…">${esc(p.items.join('\n'))}</textarea>
+           <div class="edrow"><span class="muted small">Kesimpen sendiri</span><button class="nb" data-act="libDone">Selesai</button></div>`);
+        return;
+      }
+      const tools = `<div class="cr cx ctools"><button data-act="libEdit" data-key="paste#${esc(p.id)}">Ubah</button><button data-act="copyPasted" data-id="${p.id}">Salin</button><button data-act="pDel" data-id="${p.id}">Hapus</button></div>`;
       html += groupHtml(key, p.title || 'Catatan', items, isOpen(key, items.length, v.focus === 'pasted' && pi === 0), pi === 0 ? 'bpasted' : '', capped(key, items.map((x) => x.html), items.length) + tools);
     });
     const notes = S.notes[section.id] || [];
@@ -144,7 +151,7 @@
         `<textarea class="td-body" data-input="secnotes" data-id="${esc(section.id)}" placeholder="Satu baris satu catatan…">${esc(notes.join('\n'))}</textarea>
          <div class="edrow"><span class="muted small">Kesimpen sendiri</span><button class="nb" data-act="libDone">Selesai</button></div>`);
     } else {
-      const ntools = notes.length ? `<div class="cr cx ctools"><button data-act="libEdit" data-key="${esc(nedit)}">✎ Ubah</button></div>` : '';
+      const ntools = notes.length ? `<div class="cr cx ctools"><button data-act="libEdit" data-key="${esc(nedit)}">Ubah</button></div>` : '';
       html += groupHtml(nkey, 'Catatan tambahan', noteItems, isOpen(nkey, noteItems.length, v.focus === 'notes' || !noteItems.length), 'bnotes', noteItems.map((x) => x.html).join('') + addForm + ntools);
     }
     const anyClosed = /class="cg"/.test(html);
@@ -201,13 +208,24 @@
     closeSheet();
     UI.ledit = el.dataset.key;
     // What the user's own notes were before: a line taken out while rewriting still has to be recoverable.
-    UI.lsnap = UI.ledit.startsWith('notes#') ? (S.notes[UI.ledit.slice(6)] || []).slice() : null; UI.open['all|cg|' + el.dataset.key.split('#')[0] + '|' + el.dataset.key.split('#')[1]] = true; render();
+    if (UI.ledit.startsWith('notes#')) UI.lsnap = (S.notes[UI.ledit.slice(6)] || []).slice();
+    else if (UI.ledit.startsWith('paste#')) {
+      const g = S.pasted.find((x) => x.id === UI.ledit.slice(6));
+      UI.lsnap = g ? g.items.slice() : null;
+      UI.open['all|cgp|' + UI.ledit.slice(6)] = true;
+    } else { UI.lsnap = null; UI.open['all|cg|' + el.dataset.key.split('#')[0] + '|' + el.dataset.key.split('#')[1]] = true; }
+    render();
     setTimeout(() => { const t = $('.td-body'); if (t) { boxFit(t, 160); t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 50);
   };
   ACT.libDone = () => {
     const k = UI.ledit, own = libOwn(k);
     // Rewritten to nothing means "put the original back", not "leave an empty group".
     if (own && !String(own.x).trim()) delete S.lib[k];
+    if (k && k.startsWith('paste#') && UI.lsnap) {
+      const id = k.slice(6), i = S.pasted.findIndex((x) => x.id === id), g = S.pasted[i];
+      if (g && !g.items.length) { S.pasted.splice(i, 1); trashPut('pasted', { g, i }, g.title || UI.lsnap[0] || 'Catatan', 'Catatan'); }
+      else if (g) UI.lsnap.forEach((x) => { if (!g.items.includes(x)) trashPut('pnote', { id, x }, x, 'Catatan tempel'); });
+    }
     if (k && k.startsWith('notes#') && UI.lsnap) {
       const sec = k.slice(6), now = S.notes[sec] || [];
       UI.lsnap.forEach((x, i) => { if (!now.includes(x)) trashPut('note', { sec, i, x }, x, 'Catatan tambahan · ' + (SECTIONS[sec] ? titleCase(SECTIONS[sec].section.title) : '')); });

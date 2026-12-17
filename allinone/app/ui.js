@@ -979,6 +979,11 @@ document.addEventListener('input', (ev) => {
     save({ sync: false });
     return boxFit(ev.target, 160);
   }
+  if (ev.target.dataset && ev.target.dataset.input === 'pastebody') {
+    const g = S.pasted.find((x) => x.id === ev.target.dataset.id);
+    if (g) { g.items = ev.target.value.split('\n').map((x) => x.trim()).filter(Boolean); save({ sync: false }); }
+    return boxFit(ev.target, 160);
+  }
   if (ev.target.dataset && ev.target.dataset.input === 'libbody') {
     (S.lib = S.lib || {})[ev.target.dataset.key] = { x: ev.target.value, at: Date.now() };
     save({ sync: false });
