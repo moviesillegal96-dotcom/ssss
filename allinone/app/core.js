@@ -139,10 +139,11 @@ function loadState() {
       S.nts.push({ id: 'u' + (S.nid++), seed: n.k, sx: strHash(n.x), t: n.t, x: n.x, pin: n.pin || 0, ref: n.ref || 0, fold: fid[n.f] || '',
         col: n.col || '', ph: [], fl: [], lk: 0, day: n.day || 0, dayOn: n.day ? todayStr() : '', at: base - i * 1000, up: base - i * 1000 });
     });
-    // ...and take back a colour an earlier one gave a note, so a seeded note looks like any other.
-    for (const k of NS.uncol || []) { const n = S.nts.find((x) => x.seed === k); if (n) n.col = ''; }
-    // A build can also take back a pin an earlier one set, so nothing stays pinned that the user did not pin.
-    for (const k of NS.unpin || []) { const n = S.nts.find((x) => x.seed === k); if (n) { n.pin = 0; n.ref = 0; } }
+    // A build can take back a colour an earlier one gave a note -- but only while the note still has exactly that
+    // colour. Once it has been given another one on the phone it is the user's choice and is left alone.
+    for (const u of NS.uncol || []) { const n = S.nts.find((x) => x.seed === u.k); if (n && n.col === u.was) n.col = ''; }
+    // Nothing here ever takes back a pin. A pin is the user's own doing, and a build cannot tell one it set itself
+    // from one he set later, so undoing a pin shipped by mistake is done once, by its own key, and then dropped.
     seeded = true;
   }
 

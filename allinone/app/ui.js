@@ -10,6 +10,9 @@ const rich = (text) => esc(text)
   .replace(/\[\[foto:([\w-]+)\]\]\s*/g, (m, id) => photoTag(id) + '<br>')
   .replace(/https?:\/\/[^\s<]+/g, (u) => { const tail = (u.match(/[).,;]+$/) || [''])[0]; const url = tail ? u.slice(0, -tail.length) : u; return `<a href="${url}" target="_blank" rel="noopener">${shortUrl(url.replace(/&amp;/g, '&'))}</a>${tail}`; })
   .replace(/(^|[\s(>])\*([^*\n<]+?)\*(?=$|[\s).,:;!?<])/g, '$1<b>$2</b>')
+  // A whole line wrapped in _ is a subtitle, the way a document has one. Only a whole line, so an underscore
+  // inside a word or a link -- which by now is already an <a href=...> -- is left exactly as it is.
+  .replace(/(^|\n)_([^_\n<]+)_(?=$|\n)/g, '$1<i class="sub">$2</i>')
   .replace(/\n/g, '<br>');
 const mostlyCaps = (s) => { const l = s.match(/\p{L}/gu) || []; return l.length > 2 && l.filter((c) => c === c.toUpperCase()).length / l.length >= 0.7; };
 const titleCase = (s) => (mostlyCaps(s) ? s.toLowerCase().replace(/(^|[\s(/&-])([a-zà-ÿ])/g, (m, a, c) => a + c.toUpperCase()) : s);
