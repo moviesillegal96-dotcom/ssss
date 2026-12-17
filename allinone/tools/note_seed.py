@@ -173,7 +173,7 @@ NOTES = [
     {
         'k': 'gentleman-v1', 'f': 'Prinsip', 'col': '',
         't': 'How to Be a Gentleman',
-        'x': """_A simple guide for Jupiter: strong in what you do, gentle in how you treat people._
+        'x': """A simple guide for Jupiter: strong in what you do, gentle in how you treat people.
 
 *Golden rule: Be strong in what you do. Be gentle in how you treat people.*
 
@@ -229,12 +229,12 @@ Being gentle doesn't mean being weak. The best gentlemen are strong and still ki
 [] Did one kind thing without being asked
 [] Worked on my own goals (study / gym / money)
 
-_"Manners maketh man." Looks get attention, but character keeps respect._""",
+"Manners maketh man." Looks get attention, but character keeps respect.""",
     },
     {
         'k': 'tofix-v1', 'f': 'Prinsip', 'col': '',
         't': 'Things to Fix',
-        'x': """_28 November 2026_
+        'x': """28 November 2026
 
 *The one thing you keep avoiding: subtraction*
 Saying no and cutting things. Choosing one path in a way that closes others. You won't delete a file, shorten a note or drop a hobby, and you keep the backup university next to the dream one. Each of those choices is reasonable on its own. Together, they mean your time and attention never get concentrated anywhere.
@@ -271,7 +271,7 @@ def main():
     pre = 'window.AIO_DATA = '
     i = src.index(pre) + len(pre)
     data, end = json.JSONDecoder().raw_decode(src[i:])
-    data['noteSeed'] = {'key': 'notes-2026-12-17-v5', 'folders': FOLDERS, 'notes': NOTES,
+    data['noteSeed'] = {'key': 'notes-2026-12-17-v6', 'folders': FOLDERS, 'notes': NOTES,
                         'unpin': ['pagi-v1', 'disekolah-v1', 'ingat-v1'],
                         'uncol': ['improve-v1', 'gentleman-v1', 'tofix-v1']}
     out = src[:src.index(pre)] + pre + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + src[i + end:]
