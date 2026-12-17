@@ -73,6 +73,7 @@ function defaultState() {
     ntp: [],          // single lines pinned out of those notes
     tcat: {},         // which To-Do categories the user has folded shut
     lib: {},          // All in 1 groups the user has rewritten in his own words
+    ntSeen: [],       // keys of the shipped notes this phone has been offered, deleted ones included
     reminders: defaultReminders(),
     settings: { name: DATA.owner || '', theme: 'auto', snooze: 30, todoTime: '19:00', notif: true, gradeTarget: 0, onboarded: false },
   };
@@ -118,7 +119,12 @@ function loadState() {
   // Notes shipped with an update: each one goes in once, even on a phone that already has notes.
   const NS = DATA.noteSeed;
   if (NS && NS.key && !seenTodo.includes(NS.key)) {
+    // Which notes this phone has already been offered, whichever build offered them. A note deleted on the phone
+    // must stay deleted: without this every new key hands back everything the user has thrown away.
+    const hadSeed = seenTodo.some((k) => /^notes-/.test(k));
     seenTodo.push(NS.key);
+    const ntSeen = (S.ntSeen = S.ntSeen || []);
+    if (!ntSeen.length && hadSeed) ntSeen.push(...(NS.was || []));
     S.nts = S.nts || []; S.ntf = S.ntf || [];
     const fid = {};
     for (const name of NS.folders || []) {
@@ -126,8 +132,9 @@ function loadState() {
       if (!f) { f = { id: 'u' + (S.nid++), name }; S.ntf.push(f); }
       fid[name] = f.id;
     }
-    const base = Date.now();
+    const base = Date.now(), seen = new Set(ntSeen);
     (NS.notes || []).forEach((n, i) => {
+      if (!ntSeen.includes(n.k)) ntSeen.push(n.k);
       const had = S.nts.find((x) => x.seed === n.k);
       if (had) {
         // A later build can correct the wording, but only where the note still reads exactly as it was shipped:
@@ -136,12 +143,20 @@ function loadState() {
         if (clean && had.x !== n.x) { had.t = n.t; had.x = n.x; had.sx = strHash(n.x); had.up = Date.now(); }
         return;
       }
+      if (seen.has(n.k)) return;        // offered before and thrown away since: it stays gone
       S.nts.push({ id: 'u' + (S.nid++), seed: n.k, sx: strHash(n.x), t: n.t, x: n.x, pin: n.pin || 0, ref: n.ref || 0, fold: fid[n.f] || '',
         col: n.col || '', ph: [], fl: [], lk: 0, day: n.day || 0, dayOn: n.day ? todayStr() : '', at: base - i * 1000, up: base - i * 1000 });
     });
-    // A build can take back a colour an earlier one gave a note -- but only while the note still has exactly that
-    // colour. Once it has been given another one on the phone it is the user's choice and is left alone.
-    for (const u of NS.uncol || []) { const n = S.nts.find((x) => x.seed === u.k); if (n && n.col === u.was) n.col = ''; }
+    // A build can take back a note an earlier one shipped -- but only one still exactly as it was shipped, and
+    // it goes to Baru dihapus, so a note the user has written in or wants back is never lost.
+    for (const k of NS.drop || []) {
+      const i = S.nts.findIndex((x) => x.seed === k);
+      if (i < 0) continue;
+      const n = S.nts[i];
+      if (n.sx && n.sx !== strHash(n.x)) continue;        // he has written in it: it is his now
+      S.nts.splice(i, 1);
+      trashPut('note2', { n, pins: [] }, n.t || 'Catatan', 'Catatan', i);
+    }
     // Nothing here ever takes back a pin. A pin is the user's own doing, and a build cannot tell one it set itself
     // from one he set later, so undoing a pin shipped by mistake is done once, by its own key, and then dropped.
     seeded = true;

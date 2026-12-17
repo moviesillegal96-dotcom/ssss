@@ -505,6 +505,3 @@ body[data-page="more"] { --pcover: var(--cv-more); }
 /* The floating ＋ sits above the tab bar, so the last row of a page has to clear it:
    its own height plus the gap below it, or a button at the very bottom cannot be pressed. */
 #view { padding-bottom: calc(var(--tab-h) + 92px + env(safe-area-inset-bottom)); }
-
-/* Baris subtitle di catatan: ditulis _kaya gini_, tampil miring dan abu-abu seperti di dokumen aslinya. */
-i.sub { font-style: italic; color: var(--muted); }
