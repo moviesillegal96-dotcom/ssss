@@ -179,10 +179,10 @@ function todoRow(t, when) {
   const rows = String(t.x).split('\n').filter((l) => l.trim()).length;
   const long = rows > TODO_LINES + 1, open = !!UI.open['t' + t.id];
   const body = long && !open ? rich(String(t.x).split('\n').filter((l) => l.trim()).slice(0, TODO_LINES).join('\n')) : rich(t.x);
-  return `<div class="it${t.done ? ' done' : ''}"><button class="ck" data-act="todoToggle" data-id="${t.id}" aria-label="Selesai"></button>
+  return `<div class="it tdr${t.done ? ' done' : ''}"><button class="ck" data-act="todoToggle" data-id="${t.id}" aria-label="Selesai"></button>
     <div class="tx" data-act="todoToggle" data-id="${t.id}"><span class="t">${body}</span>${when === 'lewat' ? `<span class="meta">dari ${shortDate(parseYmd(t.date))}</span>` : ''}</div>
     ${long ? `<button class="nb more" data-act="toggleOpen" data-key="t${t.id}">${open ? 'Tutup' : '+' + (rows - TODO_LINES)}</button>` : ''}
-    <button class="nb ed" data-act="todoEdit" data-id="${t.id}" aria-label="Ubah">✎</button>
+    <button class="nb ed" data-act="todoEdit" data-id="${t.id}">Ubah</button>
     ${t.done ? '' : moves.map(([to, label]) => `<button class="nb" data-act="todoMove" data-id="${t.id}" data-to="${to}">${label}</button>`).join('')}
     <button class="x" data-act="todoDel" data-id="${t.id}" aria-label="Hapus">×</button></div>`;
 }

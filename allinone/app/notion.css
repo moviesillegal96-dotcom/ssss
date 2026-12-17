@@ -505,3 +505,11 @@ body[data-page="more"] { --pcover: var(--cv-more); }
 /* The floating ＋ sits above the tab bar, so the last row of a page has to clear it:
    its own height plus the gap below it, or a button at the very bottom cannot be pressed. */
 #view { padding-bottom: calc(var(--tab-h) + 92px + env(safe-area-inset-bottom)); }
+
+/* Satu baris To-Do isinya kotak centang, tulisannya, dan sampai lima tombol. Di layar HP itu lebih lebar
+   dari satu baris, jadi tulisannya keperas sampai tinggal beberapa huruf per baris. Sekarang barisnya
+   boleh turun: tulisan dapat baris penuh, tombol-tombolnya pindah ke bawahnya. */
+.it.tdr { flex-wrap: wrap; }
+.it.tdr > .tx { flex: 1 1 calc(100% - 28px); }
+.it.tdr > .nb, .it.tdr > .x { margin-top: 2px; }
+.it.tdr > .nb:first-of-type, .it.tdr > .x:first-of-type { margin-left: 28px; }

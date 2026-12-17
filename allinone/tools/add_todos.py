@@ -30,6 +30,9 @@ TODOS = [
 • Bawa baju ganti
 • Ajak yg lain kali yak
 • Pake helm jitsu aja dan masker yg lucu itu"""),
+    # Rabu 17 Des -- dua link yang dikirim Jupiter. Semua barisnya link, jadi masuk kategori Link sendiri.
+    ('d1217-link', '2026-12-17', 'malam', """https://www.facebook.com/share/r/1D3Lna6eeM/
+https://www.instagram.com/p/DhAa4VREp8h/?img_index=5&hvrq=Y25uNDh4a2loZ2l6"""),
 ]
 
 # The single to-dos 2.2.5 shipped for those two agendas: they step aside for the grouped ones above.
