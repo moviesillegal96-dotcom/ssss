@@ -1,7 +1,19 @@
 package com.allinone.app;
 
+import android.util.Base64;
+import android.util.Base64OutputStream;
+
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Iterator;
 
 /**
  * Putting the kept copies of attached files inside a backup file.
@@ -76,6 +88,94 @@ final class Backup {
             return o.toString();
         } catch (JSONException e) {
             return text;
+        }
+    }
+
+    /**
+     * Writes the whole backup: the files the page still points at, then the page's own text. The bytes of each
+     * copy go straight from disk through base64 into the file, so nothing the size of an attachment is ever held
+     * in memory. Returns how many copies went in.
+     */
+    static int write(OutputStream out, String stateText, String idsJson, File attDir) throws IOException {
+        String tail = tail(stateText);
+        if (tail == null || attDir == null) {
+            out.write(stateText.getBytes(StandardCharsets.UTF_8));
+            return 0;
+        }
+        out.write(head().getBytes(StandardCharsets.UTF_8));
+        JSONArray ids;
+        try {
+            ids = new JSONArray(idsJson == null ? "[]" : idsJson);
+        } catch (JSONException e) {
+            ids = new JSONArray();
+        }
+        int n = 0;
+        for (int i = 0; i < ids.length(); i++) {
+            String id = ids.optString(i, "");
+            File f = Attachments.file(attDir, id);
+            if (f == null) continue;
+            String[] about = Attachments.about(attDir, id);
+            out.write(entryHead(n == 0, id, about[0], about[1]).getBytes(StandardCharsets.UTF_8));
+            // The base64 stream must not close the backup when this one file ends.
+            Base64OutputStream b64 = new Base64OutputStream(new NoClose(out), Base64.NO_WRAP | Base64.NO_CLOSE);
+            try (InputStream in = new FileInputStream(f)) {
+                byte[] buf = new byte[65536];
+                for (int k; (k = in.read(buf)) > 0; ) b64.write(buf, 0, k);
+            }
+            b64.close();
+            out.write(entryTail().getBytes(StandardCharsets.UTF_8));
+            n++;
+        }
+        out.write('}');
+        out.write(tail.getBytes(StandardCharsets.UTF_8));
+        return n;
+    }
+
+    /** Puts the copies a backup carries back where the app keeps them. Returns how many are there afterwards. */
+    static int take(String text, File attDir) {
+        JSONObject files = filesIn(text);
+        if (files == null || attDir == null) return 0;
+        int ok = 0;
+        for (Iterator<String> it = files.keys(); it.hasNext(); ) {
+            String id = it.next();
+            JSONObject f = files.optJSONObject(id);
+            if (f == null) continue;
+            byte[] bytes;
+            try {
+                bytes = Base64.decode(f.optString("b", ""), Base64.DEFAULT);
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            if (Attachments.restore(attDir, id, bytes, f.optString("n", ""), f.optString("m", ""))) ok++;
+        }
+        return ok;
+    }
+
+    /** Lets a wrapper stream be closed without closing the backup underneath it. */
+    private static final class NoClose extends OutputStream {
+        private final OutputStream out;
+
+        NoClose(OutputStream out) {
+            this.out = out;
+        }
+
+        @Override
+        public void write(int b) throws IOException {
+            out.write(b);
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) throws IOException {
+            out.write(b, off, len);
+        }
+
+        @Override
+        public void flush() throws IOException {
+            out.flush();
+        }
+
+        @Override
+        public void close() {
         }
     }
 }

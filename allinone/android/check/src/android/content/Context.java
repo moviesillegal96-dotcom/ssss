@@ -26,4 +26,21 @@ public class Context {
             }
         };
     }
+
+    /** The app's own folder. The checks hand in a temporary one so attachments can be written for real. */
+    private java.io.File filesDir;
+
+    public java.io.File getFilesDir() {
+        if (filesDir == null) {
+            try {
+                java.io.File f = java.io.File.createTempFile("a1ofiles", "");
+                f.delete();
+                f.mkdirs();
+                filesDir = f;
+            } catch (java.io.IOException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return filesDir;
+    }
 }

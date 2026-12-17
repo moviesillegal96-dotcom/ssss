@@ -51,16 +51,24 @@ final class Attachments {
 
     /** The bytes of one kept file, or null when the id is not one of ours or nothing is there. */
     static File file(Context c, String id) {
+        return file(dir(c), id);
+    }
+
+    static File file(File dir, String id) {
         if (!safe(id)) return null;
-        File f = new File(dir(c), id);
+        File f = new File(dir, id);
         return f.isFile() ? f : null;
     }
 
     /** The name and type kept beside it: [0] name, [1] type. */
     static String[] about(Context c, String id) {
+        return about(dir(c), id);
+    }
+
+    static String[] about(File dir, String id) {
         String[] out = {"File", ""};
         if (!safe(id)) return out;
-        File m = new File(dir(c), id + ".meta");
+        File m = new File(dir, id + ".meta");
         if (!m.isFile()) return out;
         try (BufferedReader r = new BufferedReader(new FileReader(m))) {
             String name = r.readLine(), mime = r.readLine();
@@ -72,15 +80,23 @@ final class Attachments {
     }
 
     static long total(Context c) {
+        return total(dir(c));
+    }
+
+    static long total(File dir) {
         long n = 0;
-        File[] fs = dir(c).listFiles();
+        File[] fs = dir.listFiles();
         if (fs != null) for (File f : fs) n += f.length();
         return n;
     }
 
     static int count(Context c) {
+        return count(dir(c));
+    }
+
+    static int count(File dir) {
         int n = 0;
-        File[] fs = dir(c).listFiles();
+        File[] fs = dir.listFiles();
         if (fs != null) for (File f : fs) if (!f.getName().endsWith(".meta")) n++;
         return n;
     }
@@ -92,12 +108,16 @@ final class Attachments {
      * half-written is left behind.
      */
     static String keep(Context c, InputStream in, String name, String mime, long expected) {
+        return keep(dir(c), in, name, mime, expected);
+    }
+
+    static String keep(File dir, InputStream in, String name, String mime, long expected) {
         if (in == null) return null;
         if (expected > MAX_ONE) return null;
-        if (total(c) + Math.max(0, expected) > MAX_ALL) return null;
+        if (total(dir) + Math.max(0, expected) > MAX_ALL) return null;
         String id = Long.toString(System.currentTimeMillis(), 36) + Long.toString((long) (Math.random() * 1679616), 36);
         id = id.replaceAll("[^a-z0-9]", "");
-        File f = new File(dir(c), id);
+        File f = new File(dir, id);
         long written = 0;
         try (OutputStream out = new FileOutputStream(f)) {
             byte[] buf = new byte[65536];
@@ -110,7 +130,7 @@ final class Attachments {
             f.delete();
             return null;
         }
-        try (Writer w = new FileWriter(new File(dir(c), id + ".meta"))) {
+        try (Writer w = new FileWriter(new File(dir, id + ".meta"))) {
             w.write((name == null ? "File" : name.replace('\n', ' ')) + "\n" + (mime == null ? "" : mime.replace('\n', ' ')) + "\n");
         } catch (IOException e) {
             f.delete();
@@ -127,17 +147,21 @@ final class Attachments {
      * @return true when the copy is there afterwards.
      */
     static boolean restore(Context c, String id, byte[] bytes, String name, String mime) {
+        return restore(dir(c), id, bytes, name, mime);
+    }
+
+    static boolean restore(File dir, String id, byte[] bytes, String name, String mime) {
         if (!safe(id) || bytes == null || bytes.length > MAX_ONE) return false;
-        File f = new File(dir(c), id);
+        File f = new File(dir, id);
         if (f.isFile() && f.length() > 0) return true;
-        if (total(c) + bytes.length > MAX_ALL) return false;
+        if (total(dir) + bytes.length > MAX_ALL) return false;
         try (OutputStream out = new FileOutputStream(f)) {
             out.write(bytes);
         } catch (IOException e) {
             f.delete();
             return false;
         }
-        try (Writer w = new FileWriter(new File(dir(c), id + ".meta"))) {
+        try (Writer w = new FileWriter(new File(dir, id + ".meta"))) {
             w.write((name == null || name.isEmpty() ? "File" : name.replace('\n', ' ')) + "\n"
                     + (mime == null ? "" : mime.replace('\n', ' ')) + "\n");
         } catch (IOException e) {
@@ -168,9 +192,13 @@ final class Attachments {
     }
 
     static void drop(Context c, String id) {
+        drop(dir(c), id);
+    }
+
+    static void drop(File dir, String id) {
         if (!safe(id)) return;
-        new File(dir(c), id).delete();
-        new File(dir(c), id + ".meta").delete();
+        new File(dir, id).delete();
+        new File(dir, id + ".meta").delete();
     }
 
     /** What Info & tes shows about the kept files. */

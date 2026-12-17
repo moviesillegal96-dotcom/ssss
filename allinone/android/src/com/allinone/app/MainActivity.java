@@ -351,11 +351,10 @@ public class MainActivity extends Activity {
         try (OutputStream raw = getContentResolver().openOutputStream(uri)) {
             if (raw != null && pendingSave != null) {
                 OutputStream out = new BufferedOutputStream(raw, 65536);
-                String tail = pendingFiles == null ? null : Backup.tail(pendingSave);
-                if (tail == null) {
+                if (pendingFiles == null) {
                     out.write(pendingSave.getBytes(StandardCharsets.UTF_8));
                 } else {
-                    writeWithFiles(out, tail);
+                    Backup.write(out, pendingSave, pendingFiles, Attachments.dir(this));
                 }
                 out.flush();
                 ok = true;
@@ -365,64 +364,6 @@ public class MainActivity extends Activity {
         pendingSave = null;
         pendingFiles = null;
         callJs("window.onFileSaved && window.onFileSaved(" + ok + ")");
-    }
-
-    /** The backup, with the bytes of every kept copy the page still points at streamed in as base64. */
-    private void writeWithFiles(OutputStream out, String tail) throws IOException {
-        out.write(Backup.head().getBytes(StandardCharsets.UTF_8));
-        boolean first = true;
-        JSONArray ids;
-        try {
-            ids = new JSONArray(pendingFiles);
-        } catch (JSONException e) {
-            ids = new JSONArray();
-        }
-        for (int i = 0; i < ids.length(); i++) {
-            String id = ids.optString(i, "");
-            File f = Attachments.file(this, id);
-            if (f == null) continue;
-            String[] about = Attachments.about(this, id);
-            out.write(Backup.entryHead(first, id, about[0], about[1]).getBytes(StandardCharsets.UTF_8));
-            first = false;
-            // The base64 stream must not close the backup when this one file ends.
-            Base64OutputStream b64 = new Base64OutputStream(new NoClose(out), Base64.NO_WRAP | Base64.NO_CLOSE);
-            try (InputStream in = new FileInputStream(f)) {
-                byte[] buf = new byte[65536];
-                for (int n; (n = in.read(buf)) > 0; ) b64.write(buf, 0, n);
-            }
-            b64.close();
-            out.write(Backup.entryTail().getBytes(StandardCharsets.UTF_8));
-        }
-        out.write('}');
-        out.write(tail.getBytes(StandardCharsets.UTF_8));
-    }
-
-    /** Lets a wrapper stream be closed without closing the backup underneath it. */
-    private static final class NoClose extends OutputStream {
-        private final OutputStream out;
-
-        NoClose(OutputStream out) {
-            this.out = out;
-        }
-
-        @Override
-        public void write(int b) throws IOException {
-            out.write(b);
-        }
-
-        @Override
-        public void write(byte[] b, int off, int len) throws IOException {
-            out.write(b, off, len);
-        }
-
-        @Override
-        public void flush() throws IOException {
-            out.flush();
-        }
-
-        @Override
-        public void close() {
-        }
     }
 
     private void readFile(Uri uri) {
@@ -447,29 +388,9 @@ public class MainActivity extends Activity {
             return;
         }
         String text = sb.toString();
-        int kept = takeFiles(text);
+        int kept = Backup.take(text, Attachments.dir(this));
         if (kept > 0) text = Backup.withoutFiles(text);
         callJs("window.onFilePicked && window.onFilePicked(" + JSONObject.quote(text) + ", null, " + kept + ")");
-    }
-
-    /** Puts the copies a backup carries back into the app's own folder. Returns how many are there afterwards. */
-    private int takeFiles(String text) {
-        JSONObject files = Backup.filesIn(text);
-        if (files == null) return 0;
-        int ok = 0;
-        for (java.util.Iterator<String> it = files.keys(); it.hasNext(); ) {
-            String id = it.next();
-            JSONObject f = files.optJSONObject(id);
-            if (f == null) continue;
-            byte[] bytes;
-            try {
-                bytes = Base64.decode(f.optString("b", ""), Base64.DEFAULT);
-            } catch (IllegalArgumentException e) {
-                continue;
-            }
-            if (Attachments.restore(this, id, bytes, f.optString("n", ""), f.optString("m", ""))) ok++;
-        }
-        return ok;
     }
 
     @Override
