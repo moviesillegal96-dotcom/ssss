@@ -81,8 +81,10 @@
      beside it as his own text and shown in its place. Only groups made of plain text lines can be rewritten:
      tables, tick-lists and the schedule would lose what they are if they were flattened into lines. The
      original is never touched, so "Kembalikan asli" always has something to go back to. */
+  // Every group can be rewritten, tables and tick-lists included. One made of plain text lines comes back as
+  // itself; one with ticks or a table becomes plain lines, which is a real loss, so it says so before it opens.
   const TEXTY = ['p', 'note', 'ul'];
-  const canEdit = (g) => g.kinds.length > 0 && g.kinds.every((k) => TEXTY.includes(k));
+  const plainGroup = (g) => g.kinds.length > 0 && g.kinds.every((k) => TEXTY.includes(k));
   const libKey = (sid, gi) => sid + '#' + gi;
   const libOwn = (key) => (S.lib || {})[key];
   const libLines = (key) => String(libOwn(key).x).split('\n').map((x) => x.trim()).filter(Boolean);
@@ -123,9 +125,7 @@
       const items = own ? libLines(lk).map((x) => ({ html: line(rich(x)) })) : g.items;
       const shown = gi === focusGroup || UI.open['all|' + key] ? items : items.length <= SHOW + 3 ? items : items.slice(0, SHOW);
       const more = shown.length < items.length ? `<div class="cr cx"><button class="link" data-act="cgMore" data-key="${esc(key)}">Lihat semua (${items.length})</button></div>` : '';
-      const tools = own || canEdit(g)
-        ? `<div class="cr cx ctools"><button data-act="libEdit" data-key="${esc(lk)}">✎ Ubah</button>${own ? `<button data-act="libReset" data-key="${esc(lk)}">Kembalikan asli</button>` : ''}</div>`
-        : '';
+      const tools = `<div class="cr cx ctools"><button data-act="libEdit" data-key="${esc(lk)}"${plainGroup(g) || own ? '' : ' data-warn="1"'}>✎ Ubah</button>${own ? `<button data-act="libReset" data-key="${esc(lk)}">Kembalikan asli</button>` : ''}</div>`;
       html += groupHtml(key, g.title || 'Catatan', items, isOpen(key, items.length, gi === focusGroup || gs.length === 1), '', (own ? shown.map((x) => x.html).join('') : wrap(shown)) + more + tools);
     });
     // Notes filed by "Tempel catatan" / quick add, and the section's own extra notes.
@@ -135,10 +135,18 @@
       html += groupHtml(key, p.title || 'Catatan', items, isOpen(key, items.length, v.focus === 'pasted' && pi === 0), pi === 0 ? 'bpasted' : '', capped(key, items.map((x) => x.html), items.length) + tools);
     });
     const notes = S.notes[section.id] || [];
-    const nkey = 'cgn|' + section.id;
+    const nkey = 'cgn|' + section.id, nedit = 'notes#' + section.id;
     const noteItems = notes.map((n, i) => ({ html: `<div class="cr"><span class="ct" data-act="clamp">${rich(n)}</span><button class="x" data-act="noteDel" data-id="${esc(section.id)}" data-i="${i}" aria-label="Hapus">×</button></div>` }));
     const addForm = `<form class="add" data-form="note" data-id="${esc(section.id)}"><input name="x" placeholder="Tulis catatan baru…" autocomplete="off"><button aria-label="Tambah">＋</button></form>`;
-    html += groupHtml(nkey, 'Catatan tambahan', noteItems, isOpen(nkey, noteItems.length, v.focus === 'notes' || !noteItems.length), 'bnotes', noteItems.map((x) => x.html).join('') + addForm);
+    if (UI.ledit === nedit) {
+      // The user's own notes, in one writing box, a line each -- the same way a note is written in Catatan.
+      html += groupHtml(nkey, 'Catatan tambahan', noteItems, true, 'bnotes',
+        `<textarea class="td-body" data-input="secnotes" data-id="${esc(section.id)}" placeholder="Satu baris satu catatan…">${esc(notes.join('\n'))}</textarea>
+         <div class="edrow"><span class="muted small">Kesimpen sendiri</span><button class="nb" data-act="libDone">Selesai</button></div>`);
+    } else {
+      const ntools = notes.length ? `<div class="cr cx ctools"><button data-act="libEdit" data-key="${esc(nedit)}">✎ Ubah</button></div>` : '';
+      html += groupHtml(nkey, 'Catatan tambahan', noteItems, isOpen(nkey, noteItems.length, v.focus === 'notes' || !noteItems.length), 'bnotes', noteItems.map((x) => x.html).join('') + addForm + ntools);
+    }
     const anyClosed = /class="cg"/.test(html);
     return `<div class="bar"><button class="back" data-act="back" aria-label="Kembali">${ICON.back}</button><h1>${esc(titleCase(section.title))}</h1>
         <button class="link" data-act="copySection" data-id="${esc(section.id)}">Salin</button><button class="link" data-act="libFull">Lengkap</button></div>
@@ -186,14 +194,25 @@
   ACT.clamp = (el) => el.classList.toggle('open');
   ACT.cgMore = (el) => { UI.open['all|' + el.dataset.key] = true; render(); };
   ACT.libEdit = (el) => {
-    UI.ledit = el.dataset.key; UI.open['all|cg|' + el.dataset.key.split('#')[0] + '|' + el.dataset.key.split('#')[1]] = true; render();
+    if (el.dataset.warn) {
+      return openSheet(`<h2>Jadi tulisan biasa?</h2><p class="muted" style="margin-bottom:14px">Bagian ini ada tabel atau kotak centangnya. Kalau diubah, isinya jadi baris tulisan biasa dan centangnya nggak jalan lagi. Aslinya nggak kehapus — selalu bisa <b>Kembalikan asli</b>.</p>
+        <div class="btnrow"><button class="btn wide" data-act="libEdit" data-key="${esc(el.dataset.key)}">Lanjut ubah</button><button class="btn ghost wide" data-act="closeSheet">Batal</button></div>`);
+    }
+    closeSheet();
+    UI.ledit = el.dataset.key;
+    // What the user's own notes were before: a line taken out while rewriting still has to be recoverable.
+    UI.lsnap = UI.ledit.startsWith('notes#') ? (S.notes[UI.ledit.slice(6)] || []).slice() : null; UI.open['all|cg|' + el.dataset.key.split('#')[0] + '|' + el.dataset.key.split('#')[1]] = true; render();
     setTimeout(() => { const t = $('.td-body'); if (t) { boxFit(t, 160); t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 50);
   };
   ACT.libDone = () => {
     const k = UI.ledit, own = libOwn(k);
     // Rewritten to nothing means "put the original back", not "leave an empty group".
     if (own && !String(own.x).trim()) delete S.lib[k];
-    UI.ledit = null; saveNow(); render();
+    if (k && k.startsWith('notes#') && UI.lsnap) {
+      const sec = k.slice(6), now = S.notes[sec] || [];
+      UI.lsnap.forEach((x, i) => { if (!now.includes(x)) trashPut('note', { sec, i, x }, x, 'Catatan tambahan · ' + (SECTIONS[sec] ? titleCase(SECTIONS[sec].section.title) : '')); });
+    }
+    UI.lsnap = null; UI.ledit = null; saveNow(); render();
   };
   ACT.libReset = (el) => {
     const k = el.dataset.key, own = libOwn(k);

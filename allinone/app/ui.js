@@ -35,7 +35,7 @@ const UI = {
   tab: 'today', stack: [], scroll: [],
   cal: { sel: todayStr(), start: todayStr(), mode: 'week', month: todayStr().slice(0, 7) },
   rem: null, open: {}, edit: {}, q: '', dayTab: 0, draft: null, draftId: null,
-  todoSeg: 'todo', undo: null, tedit: null, ledit: null,
+  todoSeg: 'todo', undo: null, tedit: null, ledit: null, lsnap: null,
   dl: { text: '', due: '', fast: false, editId: null, filter: 'all', doneOpen: false },
 };
 const VIEWS = {}, ACT = {}, FORMS = {}, CHANGE = {};
@@ -227,7 +227,9 @@ const CAT_ORDER = ['Cepat'].concat(TODO_CATS.map((c) => c[0]), ['Lainnya', 'Link
 /** Renders the rows with a category head above each run. Order inside a category
  *  is the order they already have, so nothing jumps around. */
 function todoGrouped(list, when, keyFor) {
-  if (list.length <= 6) return list.map((t) => todoRow(t, when)).join('');
+  // Every card groups the same way, so a to-do sits under the same head wherever it shows up. Only a card with
+  // nothing to tell apart -- one category, or a couple of entries -- is left plain.
+  if (list.length <= 2) return list.map((t) => todoRow(t, when)).join('');
   const by = new Map();
   for (const t of list) { const [name, icon] = todoCat(t); if (!by.has(name)) by.set(name, { icon, list: [] }); by.get(name).list.push(t); }
   const names = [...by.keys()].sort((a, b) => {
@@ -971,6 +973,11 @@ document.addEventListener('input', (ev) => {
     const t = S.todos.find((x) => x.id === ev.target.dataset.id);
     if (t) { t.x = ev.target.value; save({ sync: false }); }
     return boxFit(ev.target, 120);
+  }
+  if (ev.target.dataset && ev.target.dataset.input === 'secnotes') {
+    S.notes[ev.target.dataset.id] = ev.target.value.split('\n').map((x) => x.trim()).filter(Boolean);
+    save({ sync: false });
+    return boxFit(ev.target, 160);
   }
   if (ev.target.dataset && ev.target.dataset.input === 'libbody') {
     (S.lib = S.lib || {})[ev.target.dataset.key] = { x: ev.target.value, at: Date.now() };
