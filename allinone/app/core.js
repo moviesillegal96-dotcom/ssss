@@ -162,6 +162,72 @@ function loadState() {
     seeded = true;
   }
 
+  // Tidying the To-Do tab: a card holding nothing but bare links joins the "*LINK - <site>*" card for its
+  // site, so the links live in one place per site instead of 23 cards of one link each. Only a card that is
+  // ALL links is touched -- anything with a word in it is left exactly where it is -- and every card folded
+  // in goes to Baru dihapus, so nothing is only in one place.
+  const LT = DATA.linkTidy;
+  if (LT && LT.key && !seenTodo.includes(LT.key)) {
+    seenTodo.push(LT.key);
+    const SITE = [[/(^|\.)instagram\.com/i, 'Instagram'], [/(^|\.)(tiktok\.com)/i, 'TikTok'], [/(^|\.)(facebook\.com|fb\.watch)/i, 'Facebook'],
+      [/(^|\.)threads\.(com|net)/i, 'Threads'], [/(^|\.)(youtube\.com|youtu\.be)/i, 'YouTube'], [/(^|\.)canva\.com/i, 'Canva'],
+      [/(^|\.)shopee\./i, 'Shopee'], [/(^|\.)pinterest\./i, 'Pinterest']];
+    const siteOf = (u) => { const h = (String(u).match(/^https?:\/\/([^/]+)/) || [])[1] || ''; for (const [re, name] of SITE) if (re.test(h)) return name; return 'Lainnya'; };
+    const bare = (l) => String(l).replace(/^[\u2022\-*]\s*/, '').trim();
+    const allLinks = (x) => { const ls = String(x).split('\n').map(bare).filter(Boolean); return ls.length > 0 && ls.every((l) => /^https?:\/\/\S+$/.test(l)) ? ls : null; };
+    const cardFor = (site) => {
+      const head = '*LINK \u2014 ' + site + '*';
+      let t = S.todos.find((x) => String(x.x).split('\n')[0].trim() === head);
+      if (!t) { t = { id: 'u' + (S.nid++), x: head, date: todayStr(), slot: 'malam', done: 0 }; S.todos.push(t); }
+      return t;
+    };
+    const put = (url) => {
+      const t = cardFor(siteOf(url));
+      if (String(t.x).split('\n').map(bare).includes(url)) return false;   // already there: not a second copy
+      t.x = String(t.x).replace(/\s+$/, '') + '\n\u2022 ' + url;
+      return true;
+    };
+    // The loose cards first, oldest first, so the links keep the order he saved them in.
+    for (const t of S.todos.slice()) {
+      if (t.done) continue;
+      if (/^\*LINK \u2014 /.test(String(t.x).split('\n')[0].trim())) continue;   // a site card is not loose
+      const links = allLinks(t.x);
+      if (!links) continue;
+      links.forEach(put);
+      const i = S.todos.indexOf(t);
+      S.todos.splice(i, 1);
+      trashPut('todo', t, links[0], 'To-do', i);
+    }
+    for (const u of LT.add || []) put(u);
+    seeded = true;
+  }
+
+  // The UMROH page moved out of All in 1 and into the note called TO DO. Everything that made up that page
+  // has to arrive: the lines this build ships, the user's own "Catatan tambahan" for the section, and any note
+  // he pasted into it. The page itself is already gone from DATA.sheets, so this is the only route his own two
+  // kinds have left -- it runs once, by key, and never overwrites what the note already says.
+  const UM = DATA.umrohMove;
+  if (UM && UM.key && !seenTodo.includes(UM.key)) {
+    seenTodo.push(UM.key);
+    const mine = (S.notes[UM.sec] || []).slice();
+    const pasted = S.pasted.filter((p) => p.sec === UM.sec);
+    const lines = (UM.lines || []).concat(mine, ...pasted.map((p) => p.items));
+    if (lines.length) {
+      let n = S.nts.find((x) => String(x.t).trim().toUpperCase() === String(UM.note).trim().toUpperCase());
+      const body = [UM.head || '*UMROH*'].concat(lines).join('\n');
+      if (!n) S.nts.unshift(n = { id: 'u' + (S.nid++), t: UM.note, x: '', f: null, up: Date.now() });
+      // Appended, never written over: whatever he has already put in that note stays above it.
+      n.x = String(n.x || '').trim() ? String(n.x).replace(/\s+$/, '') + '\n\n' + body : body;
+      if (n.sx) n.sx = strHash(n.x);
+      n.up = Date.now();
+      // The originals are cleared, because the section they belong to no longer exists; the pasted ones go to
+      // Baru dihapus so nothing is only in one place.
+      delete S.notes[UM.sec];
+      pasted.forEach((p) => { const i = S.pasted.indexOf(p); if (i >= 0) { S.pasted.splice(i, 1); trashPut('pasted', { g: p, i }, p.title || p.items[0] || 'Catatan', 'Umroh'); } });
+      seeded = true;
+    }
+  }
+
   // A to-do list shipped with an update. The first one replaces what is there, and the old to-dos go to Baru
   // dihapus. A later one that says which list it builds on is merged into it instead, entry by entry: an entry
   // still exactly as it was shipped takes the new wording, one that has been changed on the phone is left alone.
