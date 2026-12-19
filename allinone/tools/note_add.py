@@ -12,6 +12,7 @@ import sys
 ADD = [
     # key, note title, lines to add at the end
     ('list-rec34-v1', 'List', ['nonton rec 3 dan 4']),
+    ('list-vacuum-v1', 'List', ['bersihin vacuum']),
 ]
 
 
