@@ -13,7 +13,7 @@ import json
 import sys
 
 SECTION = 'umroh/umroh'   # the section id his own notes and pasted notes are filed under
-KEY = 'umroh-to-note-v2'   # v2: Jupiter's own condensed list, and nothing of his is cleared
+KEY = 'umroh-to-note-v3'   # v3: his condensed list on top, every original line kept under it
 NOTE = 'TO DO'            # the note it all goes into, by title
 
 
@@ -35,7 +35,12 @@ def main():
     text = open(os.path.join(here, 'umroh_list.txt'), encoding='utf-8').read().strip()
     lines = text.split('\n')
 
-    data['umrohMove'] = {'key': KEY, 'note': NOTE, 'sec': SECTION, 'lines': lines}
+    # Under it, every line the page held, word for word, so that taking the page away loses nothing. His
+    # condensed list stays on top; this is the full thing to fall back on.
+    raw = open(os.path.join(here, 'umroh_asli.txt'), encoding='utf-8').read().strip().split('\n')
+    keep = ['', '*UMROH \u2014 CATATAN ASLI (LENGKAP)*'] + ['\u2022 ' + r.strip() for r in raw if r.strip()]
+
+    data['umrohMove'] = {'key': KEY, 'note': NOTE, 'sec': SECTION, 'lines': lines + keep}
     out = src[:src.index(pre)] + pre + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + src[i + end:]
     open(path, 'w', encoding='utf-8').write(out)
     print('%d shipped Umroh lines -> note "%s"; All in 1 pages left: %d' % (len(lines), NOTE, len(data['sheets'])))

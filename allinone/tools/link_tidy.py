@@ -10,13 +10,14 @@ are loose there is his own doing and not something a build can know.
 import json
 import sys
 
-KEY = 'link-tidy-v1'
+KEY = 'link-tidy-v2'   # v2: a phone that already took v1 must still get the links added since
 NEW = [
     'https://www.threads.com/share/EFqyUQikd',
     'https://www.instagram.com/p/DgsDL6XkUIz/?img_index=3&fqnt=MXhwNWdiOHZ5NWw4NQ==',
     'https://vt.tiktok.com/ZSGVksKUo/',
     'https://vt.tiktok.com/ZSGVfQa2Y/',
     'https://vt.tiktok.com/ZSGVP2cdR/',
+    'https://www.instagram.com/p/DhEuqMUlKNl/?img_index=2&gwpx=cHVtOXprbnF5MTgz',
 ]
 
 
