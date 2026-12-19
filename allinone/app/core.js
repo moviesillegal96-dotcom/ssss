@@ -209,21 +209,18 @@ function loadState() {
   const UM = DATA.umrohMove;
   if (UM && UM.key && !seenTodo.includes(UM.key)) {
     seenTodo.push(UM.key);
-    const mine = (S.notes[UM.sec] || []).slice();
-    const pasted = S.pasted.filter((p) => p.sec === UM.sec);
-    const lines = (UM.lines || []).concat(mine, ...pasted.map((p) => p.items));
-    if (lines.length) {
+    const body = (UM.lines || []).join('\n').trim();
+    if (body) {
       let n = S.nts.find((x) => String(x.t).trim().toUpperCase() === String(UM.note).trim().toUpperCase());
-      const body = [UM.head || '*UMROH*'].concat(lines).join('\n');
       if (!n) S.nts.unshift(n = { id: 'u' + (S.nid++), t: UM.note, x: '', f: null, up: Date.now() });
-      // Appended, never written over: whatever he has already put in that note stays above it.
-      n.x = String(n.x || '').trim() ? String(n.x).replace(/\s+$/, '') + '\n\n' + body : body;
-      if (n.sx) n.sx = strHash(n.x);
-      n.up = Date.now();
-      // The originals are cleared, because the section they belong to no longer exists; the pasted ones go to
-      // Baru dihapus so nothing is only in one place.
-      delete S.notes[UM.sec];
-      pasted.forEach((p) => { const i = S.pasted.indexOf(p); if (i >= 0) { S.pasted.splice(i, 1); trashPut('pasted', { g: p, i }, p.title || p.items[0] || 'Catatan', 'Umroh'); } });
+      // Appended, never written over: whatever the note already says stays on top of it. Nothing else on the
+      // phone is touched -- not his own notes for the section, not what he pasted there, not a single pin.
+      // The only thing this update removes is the All in 1 page, which is already gone from DATA.sheets.
+      if (!String(n.x || '').includes(body)) {
+        n.x = String(n.x || '').trim() ? String(n.x).replace(/\s+$/, '') + '\n\n' + body : body;
+        if (n.sx) n.sx = strHash(n.x);
+        n.up = Date.now();
+      }
       seeded = true;
     }
   }
