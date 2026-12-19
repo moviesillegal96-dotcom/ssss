@@ -162,6 +162,23 @@ function loadState() {
     seeded = true;
   }
 
+  // Lines added to a note in Catatan, by its title. Nothing there is rewritten or removed: the lines go at the
+  // end, one that is already in the note is not added twice, and a note that has gone is made again.
+  for (const NA of DATA.noteAdd || []) {
+    if (!NA.key || seenTodo.includes(NA.key)) continue;
+    seenTodo.push(NA.key);
+    let n = S.nts.find((x) => String(x.t).trim().toUpperCase() === String(NA.note).trim().toUpperCase());
+    if (!n) S.nts.unshift(n = { id: 'u' + (S.nid++), t: NA.note, x: '', f: null, up: Date.now() });
+    const have = String(n.x || '').split('\n').map((l) => l.replace(/^[\u2022\-*]\s*/, '').trim());
+    const add = (NA.lines || []).filter((l) => !have.includes(String(l).trim()));
+    if (add.length) {
+      n.x = String(n.x || '').replace(/\s+$/, '') + (String(n.x || '').trim() ? '\n' : '') + add.map((l) => '\u2022 ' + l).join('\n');
+      if (n.sx) n.sx = strHash(n.x);
+      n.up = Date.now();
+    }
+    seeded = true;
+  }
+
   // Tidying the To-Do tab: a card holding nothing but bare links joins the "*LINK - <site>*" card for its
   // site, so the links live in one place per site instead of 23 cards of one link each. Only a card that is
   // ALL links is touched -- anything with a word in it is left exactly where it is -- and every card folded
@@ -519,6 +536,12 @@ function addTodo(text, when) {
 }
 const todosOn = (ds) => S.todos.filter((t) => t.date === ds);
 const todosOverdue = () => { const t = todayStr(); return S.todos.filter((x) => x.date < t && !x.done); };
+// The same list as the card shows it: one ticked off today stays on screen, crossed out, so a tap can be seen
+// and undone instead of the entry just vanishing. Tomorrow it is gone from the card on its own.
+const todosOverdueShown = () => {
+  const t = todayStr();
+  return S.todos.filter((x) => x.date < t && (!x.done || (x.doneAt && ymd(new Date(x.doneAt)) === t)));
+};
 
 /* ---------- lists that came from the workbook ---------- */
 const listItems = (block) => S.lists[block.id] || block.items;

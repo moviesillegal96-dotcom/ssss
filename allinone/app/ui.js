@@ -272,9 +272,10 @@ function laterCard() {
 
 function trashCard() { return ''; }   // the To-Do tab's "Baru dihapus" card: filled in by bin.js
 function overdueCard() {
-  const list = todosOverdue();
+  const list = todosOverdueShown();
   if (!list.length) return '';
-  return `<section class="card"><header><h3>⏳ Belum selesai kemarin</h3><span class="count">${list.length}</span><button class="link" data-act="copyOverdue">Salin</button></header>${todoGrouped(list, 'lewat')}</section>`;
+  const done = list.filter((t) => t.done).length;
+  return `<section class="card"><header><h3>⏳ Belum selesai kemarin</h3><span class="count${done === list.length ? ' full' : ''}">${done}/${list.length}</span><button class="link" data-act="copyOverdue">Salin</button></header>${todoGrouped(list, 'lewat')}</section>`;
 }
 
 const DAY_NAMES_ID = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];

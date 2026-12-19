@@ -513,3 +513,8 @@ body[data-page="more"] { --pcover: var(--cv-more); }
 .it.tdr > .tx { flex: 1 1 calc(100% - 28px); }
 .it.tdr > .nb, .it.tdr > .x { margin-top: 2px; }
 .it.tdr > .nb:first-of-type, .it.tdr > .x:first-of-type { margin-left: 28px; }
+
+/* Baris yang udah dicentang: tombol Ubah/Malam ini/Besok nggak kepake lagi, jadi hilang beneran
+   (bukan cuma disembunyiin) biar tombol × nggak nyangkut sendirian di baris bawah. */
+.it.tdr.done > .nb { display: none; }
+.it.tdr.done > .x { margin-left: 28px; }
