@@ -59,3 +59,7 @@ an APK signed with a different key can't be installed over the old app without u
 
 The app serves its files from `https://appassets.androidplatform.net/`, which is intercepted and never touches the
 network, so Web Workers, WebAssembly and the camera work inside the WebView.
+
+---
+
+Also in this repository: [`crypto-gym/`](crypto-gym/README.md), training grounds where an AI practises analysing crypto charts.

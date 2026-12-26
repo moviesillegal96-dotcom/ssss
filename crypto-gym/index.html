@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Crypto training grounds</title>
+<meta name="claude:search" content="A practice arena where an AI learns to analyse crypto charts. It gets anonymous real price charts, calls long, short or skip with a stop and target, is graded on what happened next, and rewrites its own playbook of rules. Locked exams compare it with simple strategies. Works with Claude or any chatbot by copy and paste. Styled like a survey map. Also: trading simulator, backtest, AI trading gym, paper trading.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#17333f);--ink:light-dark(#13242e,#eef3ec);--soft:light-dark(#46585f,#a9bcc0);--brown:light-dark(#a8551b,#d98a4e);--route:light-dark(#d6127e,#ff5fae);--line:light-dark(#13242e2e,#eef3ec2e);--on:light-dark(#fff,#0d1c24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.1;margin:0;text-wrap:balance}h1{font-size:clamp(28px,4vw,40px)}h2{font-size:26px}h3{font-size:18px}
+p{margin:0;max-width:68ch}
+button,select,textarea{font:inherit;color:inherit;border:1.5px solid var(--ink);border-radius:6px;background:var(--bg);min-height:44px;padding:8px 14px}
+button{cursor:pointer;font-weight:600}button:disabled{opacity:.45;cursor:default}
+.go{background:var(--route);border-color:var(--route);color:var(--on)}
+:focus-visible{outline:3px solid var(--route);outline-offset:2px}
+textarea{display:block;width:100%;resize:vertical;line-height:1.45}
+label{font-weight:600}[hidden]{display:none!important}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}.band>*{max-width:1240px;margin-inline:auto}
+header{background:var(--sea);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:16px max(5vw,16px)}
+.seg{display:flex;flex-wrap:wrap;gap:8px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.arena{display:grid;grid-template-columns:minmax(0,1fr) 350px}
+.map{padding:16px 16px 20px max(5vw,16px)}
+.panel{background:var(--sea);padding:20px max(24px,2vw);display:grid;gap:14px;align-content:start}
+#chart{display:block;width:100%;height:clamp(290px,46vh,470px);touch-action:pan-y}
+#chart text{font-size:13px;fill:var(--soft)}
+#read{min-height:24px;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
+#chips{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin-top:10px}
+#chips button{padding:4px 0;font-size:14px;line-height:1.2;font-variant-numeric:tabular-nums;border-color:var(--line)}
+#chips button small{display:block;font-size:13px;font-weight:400}
+#chips button[aria-pressed=true]{border-color:var(--ink);background:var(--sea)}
+#call{margin-top:14px;min-height:76px}
+.soft{color:var(--soft);font-size:15px}.err{font-weight:600;border-left:0;background:var(--bg);padding:10px 12px;border-radius:6px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px clamp(28px,5vw,72px)}
+.stack-y{display:grid;gap:14px;align-content:start}
+.bar{display:grid;grid-template-columns:150px minmax(0,1fr) 76px;gap:10px;align-items:center;padding:7px 0;font-size:15px}
+.bar i{position:relative;height:18px;display:block}.bar i::before{content:"";position:absolute;inset:-7px auto -7px 50%;border-left:1.5px solid var(--ink)}
+.bar b{position:absolute;inset-block:0;background:var(--soft)}.bar .me{background:var(--route)}.bar span:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.sea{background:var(--sea)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:14px;color:var(--soft)}td:last-child{white-space:normal;min-width:240px}
+#boot{padding:12vh max(5vw,16px);font-size:20px}
+@media(max-width:900px){.arena,.two{grid-template-columns:minmax(0,1fr)}.map{padding-right:max(5vw,16px)}.panel{padding-inline:max(5vw,16px)}}
+@media(max-width:560px){#chips{grid-template-columns:repeat(5,minmax(0,1fr))}.bar{grid-template-columns:112px minmax(0,1fr) 66px}#chart{height:280px}}
+</style></head><body>
+<header><h1>Crypto training grounds</h1>
+<div class="seg" id="stages"><button id="s-train" aria-pressed="true">Training</button><button id="s-exam" aria-pressed="false">Exam</button></div></header>
+<p id="boot" role="status">Loading price history…</p>
+<main id="app" hidden>
+<div class="arena">
+ <section class="map" aria-label="Current chart">
+  <svg id="chart" role="img" aria-label="Price chart of the current practice question"></svg>
+  <div id="read"></div><div id="chips"></div><div id="call"></div>
+ </section>
+ <section class="panel" aria-label="Run the AI">
+  <h2 id="ptitle"></h2><p id="pinfo"></p>
+  <div><label for="who">Who is being trained?</label><select id="who" style="width:100%;margin-top:4px"><option value="claude">Claude, here on this page</option><option value="paste">Another AI, by copy and paste</option></select></div>
+  <div id="auto" class="stack-y">
+   <div id="many" class="row"><label for="count">Rounds to run</label><select id="count"><option>1</option><option>3</option><option>5</option></select></div>
+   <button id="run" class="go"></button></div>
+  <div id="paste" class="stack-y" hidden>
+   <p id="pstep"></p><button id="copy" class="go">Copy the prompt</button>
+   <textarea id="manual" rows="4" readonly hidden aria-label="Prompt to copy by hand"></textarea>
+   <div><label for="answer">Paste the AI's full answer</label><textarea id="answer" rows="5" style="margin-top:4px"></textarea></div>
+   <button id="grade">Submit the answer</button></div>
+  <button id="next" class="go" hidden></button>
+  <p id="status" role="status"></p>
+  <p id="saved" class="soft"></p>
+ </section>
+</div>
+<section class="band sea"><div class="two">
+ <div class="stack-y"><h2 id="rtitle"></h2><p id="verdict"></p><p class="soft" id="calib"></p></div>
+ <div id="bars"></div></div></section>
+<section class="band"><div class="two">
+ <div class="stack-y"><h2>The playbook</h2>
+  <p>This is what your AI has learned. After each training round it rewrites these rules, and it reads them before the next one. You can edit them too, one rule per line.</p>
+  <textarea id="rules" rows="11" aria-label="Playbook rules, one per line" placeholder="Empty for now. Run a training round and your AI writes its first rules, or type your own."></textarea>
+  <div class="row"><button id="keep">Save my edits</button><select id="versions" aria-label="Playbook version"></select></div>
+  <p id="lesson" class="soft"></p></div>
+ <div class="stack-y"><h2>Use it on live charts</h2>
+  <p>Copy the trained prompt into a new chat with your AI, then give it current candles for a coin. The prompt carries the playbook and the exam evidence, weak results included.</p>
+  <div class="row"><button id="live" class="go">Copy the trained prompt</button></div>
+  <textarea id="livetext" rows="6" readonly hidden aria-label="Trained prompt"></textarea>
+  <h3>How grading works</h3>
+  <p>Charts are real Binance 4-hour candles for 8 coins. The coin, date and price level are hidden so the AI has to read the chart instead of remembering history.</p>
+  <p>Each trade enters on the next candle, lasts up to 7 days, pays 0.15% per side and risks 1% of a practice account. <b>1R</b> is the amount risked: hitting the stop is about −1R, and earning twice the risk is +2R.</p>
+  <p>Training uses 2021 to 2024. Exams use 2025 onward, and nothing from an exam goes back into the playbook. Shorts ignore funding and borrowing fees, so real shorts would do a little worse or better.</p></div></div></section>
+<section class="band sea"><div class="stack-y"><h2>Training record</h2><p id="norec">Finished rounds appear here.</p>
+ <div class="scroll" id="rec" hidden><table><thead><tr><th>Round</th><th>Per chart</th><th>Account</th><th>Won</th><th>Confidence</th><th>Trend rule</th><th>Lesson or result</th></tr></thead><tbody id="log"></tbody></table></div></div></section>
+</main>
+<script src="engine.js"></script>
+<script>{
+const E=Engine,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const COINS=['BTC','ETH','BNB','SOL','XRP','DOGE','ADA','LINK'],KEY='crypto-gym';
+const signed=(x,d)=>{const t=Math.abs(x).toFixed(d);return(+t?(x<0?'−':'+'):'')+t},pct=x=>signed(x*100,1)+'%',R=x=>signed(x,2)+'R';
+let S={rounds:[],books:[]},stage='train',sel=0,db=null,sample=null,busy=null,queue=Promise.resolve(),rulesDirty=false,saveBad=false;
+const D=()=>globalThis.CANDLES,id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const book=()=>S.books.at(-1)||{id:'',rules:[],note:''};
+
+// ---- saving: this browser always, plus the artifact's database when there is one
+const merge=(a,b)=>{const m=new Map(a.map(x=>[x.id,x]));for(const x of b)if(!m.has(x.id)||m.get(x.id).rev<x.rev)m.set(x.id,x);return[...m.values()].sort((x,y)=>x.at-y.at)};
+const local=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return{}}};
+function save(kind,item){
+  item.rev=(item.rev||0)+1;
+  let ok=true;try{localStorage.setItem(KEY,JSON.stringify({rounds:S.rounds,books:S.books,who:$('who').value}))}catch{ok=false}
+  if(db){const copy=JSON.parse(JSON.stringify(item));queue=queue.then(()=>db.doc(kind+'/'+copy.id).set(copy)).then(()=>{saveBad=false},()=>{saveBad=true}).then(savedNote)}
+  else{saveBad=!ok;savedNote()}
+}
+function savedNote(){$('saved').textContent=saveBad?(db?'Could not save to your Claude account. Progress is kept in this browser for now.':'This browser is not letting the page save. Progress is lost when you close it.'):db?'Progress is saved to your Claude account.':'Progress is saved in this browser only.'}
+async function connect(){
+  if(!window.claude?.use)return;
+  const wait=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms,null))]);
+  const[d,s]=await Promise.all([wait(claude.use('db'),12000),wait(claude.use('sample'),12000)]);
+  sample=s;
+  if(d)try{
+    const read=await wait(Promise.all(['rounds','books'].map(c=>d.collection(c).get())),10000);
+    if(read){db=d;const[r,b]=read.map(q=>q.docs.map(x=>JSON.parse(JSON.stringify(x.data()))));S.rounds=merge(S.rounds,r);S.books=merge(S.books,b)}
+  }catch{}
+}
+
+// ---- rounds: a list of jobs worked off one at a time by either trainer
+const chunk=(n,size)=>Array.from({length:Math.ceil(n/size)},(_,k)=>Array.from({length:Math.min(size,n-k*size)},(_,j)=>k*size+j));
+const open=()=>S.rounds.findLast(r=>r.stage===stage&&!r.dropped);
+function newRound(){
+  const seed=crypto.getRandomValues(new Int32Array(1))[0],r={id:id(),at:Date.now(),rev:0,stage,seed,charts:E.deal(D(),stage,seed),playbook:book().rules,answers:{playbook:[]},done:false};
+  if(stage==='exam')r.answers.bare=[];
+  S.rounds.push(r);sel=0;return r}
+function job(r){
+  if(r.done)return null;
+  const size=$('who').value==='claude'?5:10;
+  for(const arm of['playbook','bare']){const a=r.answers[arm];if(!a||(arm==='bare'&&!r.playbook.length))continue;
+    const left=r.charts.map((_,n)=>n).filter(n=>!a[n]);if(left.length)return{kind:'trade',arm,idx:left.slice(0,size)}}
+  return r.stage==='train'?{kind:'coach'}:null}
+const gradesOf=(r,arm='playbook')=>r.answers[arm].map((a,n)=>E.grade(D(),r.charts[n],a));
+const full=(r,arm='playbook')=>r.answers[arm]?.length===r.charts.length;
+function past(){const g=[],a=[];for(const r of S.rounds)if(r.stage==='train'&&full(r)){g.push(...gradesOf(r));a.push(...r.answers.playbook)}return E.summary(g,a)}
+function prompt(r,j){return j.kind==='coach'?E.coachPrompt(D(),r,r.playbook,past()):E.tradePrompt(D(),r.charts,j.idx,j.arm==='bare'?[]:r.playbook)}
+function accept(r,j,text){
+  if(j.kind==='coach'){const c=E.parseCoach(text);r.lesson=c.lesson;r.done=true;addBook(c.rules,c.lesson)}
+  else{const a=r.answers[j.arm];E.parseTrades(text,j.idx).forEach((x,k)=>a[j.idx[k]]=x);sel=j.idx[0];if(!job(r))r.done=true}
+  save('rounds',r)}
+function addBook(rules,note){const b={id:id(),at:Date.now(),rev:0,rules,note};S.books.push(b);rulesDirty=false;save('books',b)}
+function refreshRules(r){if(!r.answers.playbook.length&&!r.done)r.playbook=book().rules}
+
+// ---- drawing
+let geo=null;
+function draw(){
+  const r=open(),c=r.charts[sel],v=E.view(D(),c),a=r.answers.playbook[sel],g=a&&E.grade(D(),c,a),svg=$('chart'),W=svg.clientWidth,Hh=svg.clientHeight;if(!W)return;
+  const past=v.h4.slice(-120),fut=a?D()[c.coin].rows.slice(c.i+1,c.i+1+E.HORIZON).map(x=>x.slice(0,4).map(p=>p*v.scale)):[],all=[...past,...fut];
+  const lv=g?.dir?[a.stop,a.target]:[],hs=all.map(x=>x[1]),ls=all.map(x=>x[2]);
+  const top=Math.max(...hs),bot=Math.min(...ls),span=top-bot,near=lv.filter(p=>p<top+span*.5&&p>bot-span*.5);
+  const hi=Math.max(top,...near)+span*.05,lo=Math.min(bot,...near)-span*.05,pr=48,n=120+E.HORIZON,w=(W-pr)/n;
+  const x=k=>(k+.5)*w,y=p=>12+(hi-p)/(hi-lo)*(Hh-40),st=[.5,1,2,5,10,20,50].find(s=>(hi-lo)/s<=6)||100;let o='';
+  for(let p=Math.ceil(lo/st)*st;p<hi;p+=st)o+=`<path d="M0 ${y(p)}H${W-pr}" stroke="var(--line)"/><text x="${W-pr+6}" y="${y(p)+4}">${+p.toFixed(1)}</text>`;
+  const cut=120*w;o+=`<rect x="${cut}" y="0" width="${W-pr-cut}" height="${Hh-24}" fill="var(--sea)" opacity=".55"/>`;
+  all.forEach((q,k)=>{const up=q[3]>=q[0],col=up?'var(--ink)':'var(--brown)',a1=y(Math.max(q[0],q[3])),h=Math.max(1.2,y(Math.min(q[0],q[3]))-a1),bw=Math.max(1,w*.66);
+    o+=`<path d="M${x(k)} ${y(q[1])}V${a1}M${x(k)} ${a1+h}V${y(q[2])}" stroke="${col}"/><rect x="${x(k)-bw/2}" y="${a1}" width="${bw}" height="${h}" fill="${up?'var(--bg)':col}" stroke="${col}"/>`});
+  if(!a)o+=`<text x="${cut+(W-pr-cut)/2}" y="${Hh/2-8}" text-anchor="middle">Next 7 days</text><text x="${cut+(W-pr-cut)/2}" y="${Hh/2+10}" text-anchor="middle">hidden</text>`;
+  if(g?.dir){const x0=x(120),x1=x(119+g.bar-c.i);
+    for(const[p,t]of[[a.stop,'Stop'],[a.target,'Target']])if(p>lo&&p<hi)o+=`<path d="M${cut} ${y(p)}H${W-pr}" stroke="var(--route)" stroke-dasharray="4 4"/><text x="${cut-6}" y="${y(p)+4}" text-anchor="end" style="fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px">${t} ${+a[t.toLowerCase()].toFixed(1)}</text>`;
+    o+=`<path d="M${x0} ${y(g.entry)}L${x1} ${y(g.exit)}" stroke="var(--route)" stroke-width="3" stroke-linecap="round"/><circle cx="${x0}" cy="${y(g.entry)}" r="5" fill="var(--bg)" stroke="var(--route)" stroke-width="3"/><circle cx="${x1}" cy="${y(g.exit)}" r="6" fill="var(--route)"/>`}
+  o+=`<text x="0" y="${Hh-6}">20 days ago</text><text x="${cut-6}" y="${Hh-6}" text-anchor="end">Decision</text><path id="hair" stroke="var(--ink)" opacity=".5"/>`;
+  svg.innerHTML=o;geo={all,w,x,Hh};rest()}
+function rest(){const r=open(),c=r.charts[sel],a=r.answers.playbook[sel];
+  $('read').textContent=a?`Chart ${sel+1} was ${c.coin}, ${new Date((D()[c.coin].start+(c.i+1)*14400)*1000).toLocaleDateString('en',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}`:`Chart ${sel+1}: coin and date are hidden until the AI answers. Decision price = 100.`}
+$('chart').addEventListener('pointermove',e=>{if(!geo)return;const k=Math.floor((e.clientX-$('chart').getBoundingClientRect().left)/geo.w),q=geo.all[k],h=$('hair');if(!q){h.setAttribute('d','');return rest()}
+  h.setAttribute('d',`M${geo.x(k)} 0V${geo.Hh-24}`);$('read').textContent=`Open ${q[0].toFixed(2)}  High ${q[1].toFixed(2)}  Low ${q[2].toFixed(2)}  Close ${q[3].toFixed(2)}`});
+$('chart').addEventListener('pointerleave',()=>{$('hair')?.setAttribute('d','');if(geo)rest()});
+
+function range(s){return`${R(s.r-s.margin)} to ${R(s.r+s.margin)}`}
+function examText(r){
+  const s=E.summary(gradesOf(r),r.answers.playbook);let t;
+  if(s.trades<5)t=`Too few trades to judge: it took ${s.trades} of ${s.n} charts.`;
+  else if(s.r-s.margin>0)t=`A good exam. The average was ${R(s.r)} per chart, and the likely range (${range(s)}) stays above zero. Repeat it on fresh exams before believing it.`;
+  else if(s.r+s.margin<0)t=`A losing exam. The average was ${R(s.r)} per chart, and the likely range (${range(s)}) stays below zero.`;
+  else t=`Not proven. The average was ${R(s.r)} per chart, but the likely range (${range(s)}) includes zero, so this could be luck either way.`;
+  if(full(r,'bare')){const a=gradesOf(r),b=gradesOf(r,'bare'),d=E.summary(a.map((g,n)=>({status:'diff',r:g.r-b[n].r,account:0})));
+    t+=Math.abs(d.r)<.005?' Against the same AI without a playbook, the playbook made no difference.':` Against the same AI without a playbook, the playbook made it ${Math.abs(d.r).toFixed(2)}R per chart ${d.r<0?'worse':'better'}, ${Math.abs(d.r)>d.margin?'more than luck would usually explain.':'which is within the range of luck.'}`}
+  return t}
+function render(){
+  const r=open();refreshRules(r);const j=job(r),exam=stage==='exam',claudeMode=$('who').value==='claude',ans=r.answers.playbook,num=S.rounds.filter(q=>q.stage===stage&&!q.dropped).indexOf(r)+1;
+  $('s-train').setAttribute('aria-pressed',!exam);$('s-exam').setAttribute('aria-pressed',exam);
+  $('s-train').disabled=$('s-exam').disabled=$('who').disabled=$('count').disabled=!!busy;
+  $('chips').innerHTML=r.charts.map((c,n)=>{const g=ans[n]&&E.grade(D(),c,ans[n]);return`<button data-n="${n}" aria-pressed="${n===sel}" aria-label="Chart ${n+1}">${n+1}<small>${!g?'–':g.status==='skip'?'skip':g.status==='invalid'?'invalid':signed(g.r,1)}</small></button>`}).join('');
+  const a=ans[sel],g=a&&E.grade(D(),r.charts[sel],a);
+  $('call').innerHTML=!a?'<p class="soft">The AI has not answered this chart yet.</p>':`<h3>${g.status==='skip'?'Skipped':g.status==='invalid'?'Invalid answer: '+esc(g.why):`${g.dir>0?'Long':'Short'}, ${a.confidence===null?'no confidence given':a.confidence+'% confident'}: ${R(g.r)} ${{stop:'at the stop',target:'at the target',time:'when 7 days ran out'}[g.why]}`}</h3><p>${esc(a.reason)}</p>`;
+  $('ptitle').textContent=(exam?'Exam ':'Training round ')+num;
+  $('pinfo').textContent=exam?'20 unseen charts from 2025 onward. The AI takes them twice, with and without its playbook, to show whether the training helped.':'10 charts from 2021 to 2024. The AI makes its calls, sees what happened, then rewrites its playbook.';
+  if(exam&&!r.playbook.length)$('pinfo').textContent='20 unseen charts from 2025 onward. The playbook is still empty, so this only measures the untrained AI. Run some training first for a comparison.';
+  const canAsk=!!sample;
+  $('auto').hidden=!claudeMode||(r.done&&!busy);$('paste').hidden=claudeMode||r.done;$('next').hidden=r.done?!!busy:true;
+  $('many').hidden=exam;$('run').disabled=!canAsk;
+  $('run').textContent=busy?'Stop':exam?(ans.length?'Continue the exam':'Start the exam'):ans.length?'Continue training':'Start training';
+  if(claudeMode&&!canAsk&&!busy&&!r.done)$('status').textContent='Claude can only be asked when this page is opened on claude.ai while signed in. Use copy and paste instead.';
+  $('next').textContent=exam?'Deal a new exam':'Deal the next round';
+  if(j&&!claudeMode){const total=r.stage==='train'?2:(r.playbook.length?4:2),done=r.stage==='train'?(j.kind==='coach'?1:0):(j.arm==='bare'?2:0)+(j.idx[0]>=10?1:0);
+    $('pstep').textContent=`Step ${done+1} of ${total}. `+(j.kind==='coach'?'Now the review: paste this into the same AI and it rewrites its playbook.':j.arm==='bare'?'This time without the playbook. Use a new chat so it cannot peek at the rules.':'Paste this into a new chat with your AI.')}
+  // scoreboard
+  const n=ans.filter(Boolean).length;$('rtitle').textContent=!n?'Nothing graded yet':r.done||full(r)?(exam?'Exam result':'Round result'):`${n} of ${r.charts.length} charts graded`;
+  $('verdict').textContent=!n?'The AI will be measured against three simple strategies on exactly the same charts.':exam?(r.done?examText(r):'The result appears once every chart is answered.'):trainText(r,n);
+  const s=E.summary(gradesOf(r),ans);$('calib').textContent=s.said!==null?`When it traded, it said it was ${s.said.toFixed(0)}% sure on average, and ${(100*s.wins/s.trades).toFixed(0)}% of those trades made money.`:'';
+  const rnd=E.random(r.seed^99),upto=n||r.charts.length,base=k=>E.summary(r.charts.slice(0,upto).map(c=>E.grade(D(),c,E.baseline(D(),c,k,rnd)))).account;
+  const rows=[...(n?[[exam?'AI with playbook':'Your AI',s.account,1]]:[]),...(r.answers.bare?.length&&r.answers.bare.length>=n?[['AI, no playbook',E.summary(gradesOf(r,'bare').slice(0,n)).account]]:[]),['Follow the trend',base('trend')],['Always long',base('long')],['Coin flip',base('coin')]];
+  const m=Math.max(.02,...rows.map(q=>Math.abs(q[1])));
+  $('bars').innerHTML='<h3>Practice account on these charts</h3>'+rows.map(([t,v,me])=>`<div class="bar"><span>${t}</span><i><b class="${me?'me':''}" style="width:${Math.abs(v)/m*50}%;${v<0?'right':'left'}:50%"></b></i><span>${pct(v)}</span></div>`).join('');
+  // playbook
+  if(!rulesDirty)$('rules').value=book().rules.join('\n');$('rules').readOnly=!!busy;$('keep').disabled=!rulesDirty||!!busy;
+  $('versions').hidden=S.books.length<2;$('versions').disabled=!!busy;$('versions').innerHTML='<option value="">Go back to an earlier version</option>'+S.books.slice(0,-1).map((b,k)=>`<option value="${esc(b.id)}">Version ${k+1}, ${b.rules.length} rules</option>`).reverse().join('');
+  $('lesson').textContent=book().note?'Latest lesson: '+book().note:'';
+  // record
+  const seen={train:0,exam:0},recs=S.rounds.filter(q=>!q.dropped).map(q=>[q,++seen[q.stage]]).filter(([q])=>full(q));
+  $('norec').hidden=!!recs.length;$('rec').hidden=!recs.length;
+  $('log').innerHTML=recs.reverse().slice(0,60).map(([q,k])=>{const z=E.summary(gradesOf(q),q.answers.playbook),t=E.summary(q.charts.map(c=>E.grade(D(),c,E.baseline(D(),c,'trend'))));
+    return`<tr><td><b>${q.stage==='exam'?'Exam':'Training'} ${k}</b></td><td>${R(z.r)}</td><td>${pct(z.account)}</td><td>${z.wins} of ${z.trades}</td><td>${z.said===null?'–':z.said.toFixed(0)+'%'}</td><td>${R(t.r)}</td><td>${esc(q.stage==='exam'?(q.done?examText(q).split('. ')[0]+'.':'In progress'):q.lesson||'Waiting for its review')}</td></tr>`}).join('');
+  draw()}
+function trainText(r,n){const s=E.summary(gradesOf(r),r.answers.playbook),p=past();
+  return`It traded ${s.trades} of ${n} charts, skipped ${s.skips}${s.invalid?`, gave ${s.invalid} invalid answers`:''} and averaged ${R(s.r)} per chart. `+(p.n>n?`Across all ${p.n} training charts the average is ${R(p.r)}. `:'')+'One round is mostly luck; look at the average over many.'}
+
+// ---- running
+const nap=()=>new Promise(r=>setTimeout(r));
+async function run(){
+  if(busy){busy.abort();return}
+  busy=new AbortController();let rounds=stage==='train'?+$('count').value:1;const say=t=>$('status').textContent=t;
+  try{while(rounds--){
+    let r=open();if(r.done)r=newRound();
+    for(let j;(j=job(r));){
+      refreshRules(r);render();
+      say(j.kind==='coach'?'Reviewing its results and rewriting the playbook…':`Reading charts ${j.idx[0]+1} to ${j.idx.at(-1)+1}${j.arm==='bare'?' without the playbook':''}…`);
+      const signal=busy.signal,out=await sample(prompt(r,j),{signal,cache:false});
+      if(signal.aborted)throw{code:'aborted'};
+      if(out.truncated)throw new Error('Claude\'s answer was cut off. Press the button to try this step again.');
+      accept(r,j,out.text)}
+    if(rounds){render();await nap()}}
+    say('Finished.')
+  }catch(e){const c=e?.code;
+    say(busy.signal.aborted?'Stopped. Finished steps are saved.':c==='not_granted'?'Claude was not allowed to answer. Allow it when asked, or use copy and paste.':c==='rate_limited'?'You have reached your Claude usage limit for now. Finished steps are saved, so you can continue later.':(e?.message||'Claude did not answer.')+' Finished steps are saved.')}
+  busy=null;render()}
+async function copyText(text,btn,box){
+  const old=btn.dataset.t??=btn.textContent;
+  try{await navigator.clipboard.writeText(text);box.hidden=true;btn.textContent='Copied';setTimeout(()=>btn.textContent=old,1800)}
+  catch{box.value=text;box.hidden=false;box.focus();box.select();btn.textContent='Select and copy the text below'}}
+$('run').onclick=run;
+$('next').onclick=()=>{newRound();$('status').textContent='';render()};
+$('copy').onclick=()=>{const r=open();copyText(prompt(r,job(r)),$('copy'),$('manual'))};
+$('grade').onclick=()=>{const r=open(),j=job(r);try{accept(r,j,$('answer').value);$('answer').value='';$('manual').hidden=true;$('copy').textContent='Copy the prompt';$('status').textContent=r.done?'Finished.':'Graded. Copy the next prompt.'}catch(e){$('status').textContent=e.message;return}keepDraft();render()};
+$('live').onclick=()=>{const ex=S.rounds.filter(r=>r.stage==='exam'&&r.done),last=ex.at(-1);copyText(E.livePrompt(book().rules,last?`${ex.length} exam${ex.length>1?'s':''} taken. Latest: ${examText(last)}`+(JSON.stringify(last.playbook)===JSON.stringify(book().rules)?'':' The playbook has changed since that exam.'):'none. This playbook has not passed any exam, so treat it as untested.'),$('live'),$('livetext'))};
+for(const s of['train','exam'])$('s-'+s).onclick=()=>{stage=s;sel=0;if(!open())newRound();$('status').textContent='';render()};
+$('who').onchange=()=>{$('status').textContent='';try{localStorage.setItem(KEY,JSON.stringify({...local(),who:$('who').value}))}catch{}render()};
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b){sel=+b.dataset.n;render();$('chips').children[sel].focus()}};
+$('rules').oninput=()=>{rulesDirty=true;$('keep').disabled=false;keepDraft()};
+$('keep').onclick=()=>{addBook($('rules').value.split('\n').map(x=>x.replace(/^\s*(\d+[.)]|[-•])\s+/,'').trim()).filter(Boolean).slice(0,12).map(x=>x.slice(0,300)),'Edited by hand');keepDraft();render()};
+$('versions').onchange=e=>{const b=S.books.find(x=>x.id===e.target.value);if(b){addBook(b.rules,'Went back to an earlier version');keepDraft();render()}};
+$('answer').oninput=()=>keepDraft();
+const draft=()=>({answer:$('answer').value,rules:rulesDirty?$('rules').value:null,stage,sel});
+function keepDraft(){try{sessionStorage.setItem(KEY,JSON.stringify(draft()))}catch{}}
+window.claude?.hot?.snapshot?.(draft);
+
+const ro=new ResizeObserver(()=>{if(geo)draw()});ro.observe($('chart'));
+async function start(hot){
+  let got=0;
+  const files=Promise.all(COINS.map(c=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=`data/${c}.js`;s.onload=()=>{$('boot').textContent=`Loading price history: ${++got} of ${COINS.length} coins`;ok()};s.onerror=()=>no(new Error(c));document.head.append(s)})));
+  const l=local();S.rounds=l.rounds||[];S.books=l.books||[];if(l.who)$('who').value=l.who;else if(!window.claude?.use)$('who').value='paste';
+  try{await files}catch(e){$('boot').textContent=`The price history for ${e.message} did not load. Reload the page to try again.`;return}
+  $('boot').textContent='Opening your saved training…';await connect();
+  // Fixed coin order, so a seed always deals the same charts.
+  globalThis.CANDLES=Object.fromEntries(COINS.map(c=>[c,CANDLES[c]]));
+  let h=hot;if(!h||!h.stage)try{h=JSON.parse(sessionStorage.getItem(KEY))||{}}catch{h={}}
+  if(h.stage==='exam')stage='exam';if(h.answer)$('answer').value=h.answer;if(h.rules!=null){$('rules').value=h.rules;rulesDirty=true}
+  if(!open())newRound();sel=Math.min(h.sel|0,open().charts.length-1);
+  $('boot').hidden=true;$('app').hidden=false;savedNote();render()}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}</script></body></html>
