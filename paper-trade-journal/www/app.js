@@ -1,7 +1,7 @@
 import {CALC,bal,closed,groups,indicators,nf,num,opens,pc,pct,period,plan,result,rp,sg,status,summary,used,usedIfStopped} from './calc.js';
 import {CRYPTO,DECIDE,MONEY,TRADING} from './money.js';
 import {CHECKLIST,GLOSSARY} from './words.js';
-import {FEELS,fromBackup,load,loadNotes,loadRemind,loadTheme,loadTools,save,saveNotes,saveRemind,saveTheme,saveTools,toBackup} from './store.js';
+import {FEELS,fromBackup,load,loadNotes,loadRemind,loadStopped,loadTheme,loadTools,save,saveNotes,saveRemind,saveStopped,saveTheme,saveTools,toBackup} from './store.js';
 import {LENGTH,checkPin,fingerOn,hasPin,removePin,setFinger,setPin,waitLeft} from './pin.js';
 import {bars,canFinger,finger,hideApp,native,onBack,onReminder,remind,saveFile} from './device.js';
 
@@ -12,6 +12,10 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)');
 const rows=l=>l.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
 let{S,T}=load(),N=loadNotes(),closing=null,limitsDirty=false,noteDirty=false,noteDay='',drawnDay='';
 const two=n=>String(n).padStart(2,'0'),dayKey=(t=Date.now())=>{const d=new Date(t);return`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`};
+// A stop stays on until midnight, even when the trade behind it is reopened or deleted, or a limit is raised
+let stoppedOn=loadStopped();
+const stopNow=()=>status(S,T)??(stoppedOn===dayKey()?['Stop for today','A stop began today. Changing trades or limits does not remove it. Come back tomorrow.']:null);
+function keepStop(){if(status(S,T)&&stoppedOn!==dayKey()){stoppedOn=dayKey();saveStopped(stoppedOn)}}
 // Short when something is saved, longer when a stop begins
 const buzz=p=>navigator.vibrate?.(p);
 
@@ -48,7 +52,7 @@ const entry=t=>`<details class="trade"><summary><span class="line"><b>${esc(t.co
 ${prices(t,true)}<p class="note">Target was ${rp(t.target)}. ${t.ok?'Plan followed.':'Rule broken.'}</p>${t.lesson?`<p class="lesson"><b>Lesson</b> ${esc(t.lesson)}</p>`:''}<div class="act">${button('reopen',t,'Reopen to fix')}${button('del',t,'Delete')}</div></details>`;
 
 function drawToday(){
-  const stop=status(S,T),part=k=>Math.min(1,used(S,T,k)/S[k]),f=part('day'),open=opens(T),b=bal(S,T);
+  const stop=stopNow(),part=k=>Math.min(1,used(S,T,k)/S[k]),f=part('day'),open=opens(T),b=bal(S,T);
   const{base,lost}=period(S,T,'day'),limit=Math.max(0,base*S.day/100);
   $('cluster').className=stop?'stop':'';
   $('st').textContent=stop?stop[0]:'Inside your limits';
@@ -66,7 +70,7 @@ function drawToday(){
 
 const readPlan=()=>plan(S,T,num($('t-in').value),num($('t-stop').value),num($('t-tar').value));
 function drawPlan(){
-  const s=status(S,T),p=readPlan();
+  const s=stopNow(),p=readPlan();
   $('blocked').hidden=!s;if(s){$('blocked').querySelector('b').textContent=s[0];$('blocked').querySelector('p').textContent=s[1]+' You can still use the calculator, but saving is off.'}
   $('t-save').disabled=!!s;
   if(p.m)return $('calc').innerHTML=`<p>${esc(p.m)}</p>`;
@@ -113,7 +117,7 @@ function fill(){
 function draw(){drawnDay=dayKey();drawToday();drawPlan();drawLog();drawResults();drawNotes();fill()}
 
 /* Saving. If the device refuses, the old state comes back. */
-async function commit(s,t){const old=[S,T],was=status(S,T);S=s;T=t;draw();try{await save(S,T);buzz(!was&&status(S,T)?[90,60,90,60,180]:25);return true}catch{[S,T]=old;draw();toast('Not saved. Try again.');return false}}
+async function commit(s,t){const old=[S,T],was=stopNow();S=s;T=t;draw();try{await save(S,T);keepStop();buzz(!was&&stopNow()?[90,60,90,60,180]:25);return true}catch{[S,T]=old;draw();toast('Not saved. Try again.');return false}}
 const saveTrade=t=>commit(S,[...T.filter(x=>x.id!==t.id),t]);
 const dropTrade=async t=>{if(await commit(S,T.filter(x=>x.id!==t.id)))toast('Trade deleted',()=>saveTrade(t))};
 async function commitNotes(n){const old=N;N=n;drawNotes();try{await saveNotes(N);return true}catch{N=old;drawNotes();toast('Not saved. Try again.');return false}}
@@ -157,7 +161,7 @@ $('q-tool').oninput=drawTools;$('pane').onchange=$('group').onchange=drawTools;d
 all('.price').forEach(e=>e.addEventListener('change',()=>{const n=num(e.value);if(n>0)e.value=nf(n,8)}));
 $('tf').addEventListener('input',drawPlan);$('tf').addEventListener('change',drawPlan);
 $('tf').onsubmit=async e=>{
-  e.preventDefault();if(status(S,T))return;
+  e.preventDefault();if(stopNow())return;
   const p=readPlan(),why=$('t-why').value.trim();
   if(!why)return toast('Write your reason first.'),$('t-why').focus();if(p.m)return toast(p.m);if(p.r<2)return toast('Possible gain is under 2x the loss. Skip this one.');if(!$('t-ok').checked)return toast('Confirm that it follows your rules.');
   $('t-save').disabled=true;const now=Date.now();
@@ -250,9 +254,9 @@ $('pin-set').onclick=()=>openLock(hasPin()?'off':'set');
 // Back from the background: lock after a minute, and redraw because the day may have changed
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)return leftAt=Date.now();
-  if(hasPin()&&mode!=='unlock'&&leftAt&&Date.now()-leftAt>=60000){openLock('unlock');askFinger()}draw()});
+  if(hasPin()&&mode!=='unlock'&&leftAt&&Date.now()-leftAt>=60000){openLock('unlock');askFinger()}keepStop();draw()});
 // Left open past midnight: a new day starts with a new limit
-setInterval(()=>{if(dayKey()!==drawnDay)draw()},15000);
+setInterval(()=>{if(dayKey()!==drawnDay){keepStop();draw()}},15000);
 
 /* Evening reminder. Only in the Android app. */
 let rem=loadRemind();
@@ -284,4 +288,4 @@ addEventListener('pointerdown',()=>{if($('toast').children[1].hidden)$('toast').
 addEventListener('hashchange',go);new ResizeObserver(()=>current==='results'&&drawChart()).observe($('chart'));
 
 drawPin();if(hasPin()){openLock('unlock');askFinger()}
-draw();go();
+keepStop();draw();go();

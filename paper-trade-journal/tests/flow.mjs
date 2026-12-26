@@ -26,9 +26,13 @@ await planTrade();await p.check('#t-ok');await p.click('#t-save');await toast('P
 await close('1490000000','y');assert.equal(await text('#st'),'Stop for today');
 await planTrade();await p.check('#t-ok');assert.ok(await p.isDisabled('#t-save'));
 await p.evaluate(()=>document.getElementById('tf').requestSubmit());assert.equal((await stored()).T.length,2);step('two losses in a row block saving, even when the form is forced');
-await tab('Journal');await p.click('#log summary');await p.click('#log [open] [data-a=reopen]');await toast('Reopened');await p.click('#toast button');
+const held=async()=>{await tab('Today');assert.equal(await text('#st'),'Stop for today');await tab('New');assert.ok(await p.isDisabled('#t-save'));const n=(await stored()).T.length;await p.evaluate(()=>document.getElementById('tf').requestSubmit());assert.equal((await stored()).T.length,n)};
+await tab('Journal');await p.click('#log summary');await p.click('#log [open] [data-a=reopen]');await toast('Reopened');assert.match(await text('#why'),/does not remove it/);await p.click('#toast button');
 assert.equal(await text('#st'),'Stop for today');step('reopen and undo');
-await tab('Journal');await p.click('#log summary');await p.click('#log [open] [data-a=del]');await toast('Trade deleted');await p.click('#toast button');assert.equal((await stored()).T.length,2);step('delete and undo');
+await tab('Journal');await p.click('#log summary');await p.click('#log [open] [data-a=del]');await toast('Trade deleted');const less=await p.evaluate(()=>JSON.stringify({...localStorage}));await p.click('#toast button');assert.equal((await stored()).T.length,2);step('delete and undo');
+const full=await p.evaluate(()=>JSON.stringify({...localStorage})),disk=async v=>{await p.evaluate(v=>{localStorage.clear();for(const[k,x]of Object.entries(JSON.parse(v)))localStorage.setItem(k,x)},v);await p.reload()};
+await disk(less);assert.equal((await stored()).T.length,1);await held();step('the stop stays after the losing trade is deleted, and after a restart');
+await p.evaluate(()=>localStorage.setItem('paper-journal-stopped','2020-01-01'));await p.reload();await tab('Today');assert.equal(await text('#st'),'Inside your limits');step('a stop from an earlier day does not linger');await disk(full);
 await tab('Today');await p.click('.limits');await p.fill('#s-quit','2000000');await p.click('#sf .go');await toast('quit line must be below');
 await p.fill('#s-quit','700000');await p.fill('#s-fee','0,25');await p.click('#sf .go');await toast('Limits saved');assert.equal((await stored()).S.fee,.25);step('limits check and save');
 const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#b-save')]),file=await readFile(await dl.path(),'utf8');assert.equal(JSON.parse(file).app,'paper-journal-v1');step('backup file made');
@@ -36,7 +40,7 @@ const old={app:'paper-journal-v1',S:{start:1e6,quit:8e5,risk:1,day:2,week:3,mont
 await p.setInputFiles('#b-file',{name:'x.json',mimeType:'application/json',buffer:Buffer.from('{"app":"other","T":[]}')});await toast('not a backup');
 await p.setInputFiles('#b-file',{name:'x.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(old))});await toast('Restored 1 trades');assert.equal((await stored()).T.length,3);assert.equal((await stored()).S.fee,.3);step('old backup restores, a wrong file does not');
 await p.reload();assert.equal((await stored()).T.length,3);await tab('Today');assert.match(await text('#open'),/From the old app/);step('still there after a restart');
-await tab('Tools');for(const[g,size]of Object.entries({trading:18,crypto:8,money:8,decide:5})){await p.check(`[name=group][value=${g}]`);const l=p.locator('#calcs>details:visible');assert.equal(await l.count(),size);
+await tab('Tools');await p.locator('#q-tool').waitFor();for(const[g,size]of Object.entries({trading:18,crypto:8,money:8,decide:5})){await p.check(`[name=group][value=${g}]`);const l=p.locator('#calcs>details:visible');assert.equal(await l.count(),size);
   for(const o of await p.$$eval('#calcs>details:not([hidden]) .out',e=>e.map(x=>x.innerHTML)))assert.ok(!/NaN|undefined|Infinity|Check this|must be above/.test(o),o)}
 await p.click('#k-bet summary');await p.fill('#k-bet-s','0');assert.match(await text('#k-bet .out'),/The gamble/);await p.fill('#k-bet-g','0');assert.match(await text('#k-bet .out'),/must be above zero/);await p.fill('#k-bet-g','200.000');step('all calculator groups work');
 await p.fill('#q-tool','slippage');assert.ok(await p.isVisible('#p-words'));await p.fill('#q-tool','zzz');assert.ok(await p.isVisible('#q-none'));step('search');

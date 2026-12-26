@@ -18,6 +18,11 @@ export const saveNotes=N=>set(NOTES,JSON.stringify(N));
 export const toBackup=(S,T,N)=>JSON.stringify({app:KEY,S,T,N},null,1);
 export function fromBackup(text){const d=JSON.parse(text);if(d.app!==KEY||!Array.isArray(d.T))throw new Error('not a backup');return{S:cleanLimits(d.S),T:d.T.filter(okTrade),N:cleanNotes(d.N)}}
 
+// The last day on which a stop began, as '2026-12-24'
+const STOPPED='paper-journal-stopped';
+export const loadStopped=()=>get(STOPPED)??'';
+export const saveStopped=d=>set(STOPPED,d).catch(()=>{});
+
 const THEME='paper-journal-theme';
 export const loadTheme=()=>{const t=get(THEME);return t==='light'||t==='dark'?t:'auto'};
 export const saveTheme=t=>set(THEME,t).catch(()=>{});
