@@ -7,8 +7,19 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch{return{}
 
 export function load(){const d=read(KEY);return{S:cleanLimits(d.S),T:(Array.isArray(d.T)?d.T:[]).filter(okTrade)}}
 export async function save(S,T){localStorage.setItem(KEY,JSON.stringify({S,T}))}
-export const toBackup=(S,T)=>JSON.stringify({app:KEY,S,T},null,1);
-export function fromBackup(text){const d=JSON.parse(text);if(d.app!==KEY||!Array.isArray(d.T))throw new Error('not a backup');return{S:cleanLimits(d.S),T:d.T.filter(okTrade)}}
+// Evening notes: one per day, {'2026-12-24':{text,feel}}
+export const FEELS={calm:'Calm',rushed:'Rushed',none:'Did not trade'};
+const NOTES='paper-journal-notes';
+const cleanNotes=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>/^\d{4}-\d\d-\d\d$/.test(k)&&typeof v?.text==='string').map(([k,v])=>[k,{text:v.text,feel:Object.hasOwn(FEELS,v.feel)?v.feel:''}]));
+export const loadNotes=()=>cleanNotes(read(NOTES));
+export async function saveNotes(N){localStorage.setItem(NOTES,JSON.stringify(N))}
+
+export const toBackup=(S,T,N)=>JSON.stringify({app:KEY,S,T,N},null,1);
+export function fromBackup(text){const d=JSON.parse(text);if(d.app!==KEY||!Array.isArray(d.T))throw new Error('not a backup');return{S:cleanLimits(d.S),T:d.T.filter(okTrade),N:cleanNotes(d.N)}}
+
+const THEME='paper-journal-theme';
+export const loadTheme=()=>{const t=localStorage.getItem(THEME);return t==='light'||t==='dark'?t:'auto'};
+export const saveTheme=t=>{try{localStorage.setItem(THEME,t)}catch{}};
 
 const TOOLS='paper-journal-tools';
 export const loadTools=()=>read(TOOLS);

@@ -26,6 +26,7 @@
 :root[data-theme=dark]{color-scheme:dark}
 
 *{box-sizing:border-box;min-width:0}
+html{scroll-padding-bottom:88px}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 "Inter Tight",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 h1,h2,p,dl,dd{margin:0}
 .in{max-width:560px;margin-inline:auto;padding-inline:20px}
@@ -118,7 +119,7 @@ fieldset{border:0;margin:0;padding:0}
 legend{padding:0;font-weight:500}
 label{display:block;font-weight:500;text-wrap:balance}
 input,textarea{display:block;width:100%;min-height:48px;margin-top:8px;padding:12px;font:400 16px/1.4 "Inter Tight",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:8px}
-textarea{resize:none;field-sizing:content;min-height:72px}
+textarea{text-wrap:wrap;resize:none;field-sizing:content;min-height:72px}
 input[type=search]{appearance:none}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;align-items:end}
 .unit{position:relative;display:block;margin-top:8px}
@@ -184,6 +185,27 @@ summary::-webkit-details-marker{display:none}
 #log [open]{padding-bottom:20px}
 #log .prices{margin:0 0 12px}
 
+#j-pane{margin-bottom:16px}
+.lesson{margin-top:8px}
+.lesson b{font-weight:600}
+#notes{margin-top:32px}
+.day{padding:16px 0;border-top:1px solid var(--line)}
+
+/* PIN lock */
+.locked main,.locked nav{display:none}
+#lock{position:fixed;inset:0;display:grid;align-items:end;overflow:auto;background:var(--panel);color:var(--p-ink);padding-block:calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-bottom));--focus:var(--ice);z-index:1}
+#lock .in{width:100%;max-width:400px;text-align:center}
+#l-title{font-size:24px;line-height:1.15;font-weight:600}
+#l-msg{min-height:44px;margin-top:8px;color:var(--p-dim);font-size:14px}
+#l-dots{display:flex;justify-content:center;gap:16px;margin:12px 0 40px}
+#l-dots i{width:4px;height:24px;background:var(--p-track)}
+#l-dots .on{background:var(--ice)}
+#keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#keys button{min-height:64px;padding:0;background:#ffffff14;color:var(--p-ink);font-size:24px;font-weight:500}
+#keys button:active{background:#ffffff2e}
+#keys button:disabled{color:var(--p-tick)}
+#keys [data-k=Cancel],#keys [data-k=Delete]{background:transparent;font-size:16px}
+
 /* Results */
 #v-results .title{margin-bottom:4px}
 #chart{display:block;width:100%;height:196px;margin:20px 0 12px;overflow:visible}
@@ -194,6 +216,9 @@ summary::-webkit-details-marker{display:none}
 #chart polyline{stroke:var(--ink);stroke-width:2.5}
 #chart circle{fill:var(--ice);stroke:var(--ink);stroke-width:2.5}
 #hold{margin-top:16px}
+#split:not(:empty){margin-top:20px}
+#split h2{border:0;padding-top:0}
+#split .rows{margin-bottom:20px}
 
 /* Limits */
 .back{display:flex;align-items:center;gap:4px;padding-top:calc(8px + env(safe-area-inset-top));margin-bottom:12px}
@@ -209,6 +234,8 @@ summary::-webkit-details-marker{display:none}
 #sf .note{margin-top:8px}
 #v-limits h2{margin-top:32px;padding-bottom:4px}
 #v-limits .two{margin-top:16px}
+#pin-set{width:100%;margin-top:16px}
+#theme{margin-top:8px}
 #v-limits .two button{padding:0 8px}
 
 /* Close trade opens from the bottom, near the thumb */
@@ -221,6 +248,7 @@ dialog .act{margin:0}
 @keyframes rise{from{transform:translateY(24px);opacity:0}}
 
 #toast{position:fixed;inset:auto 16px calc(76px + env(safe-area-inset-bottom));max-width:528px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px;padding:4px 4px 4px 16px;border-radius:12px;background:var(--ink);color:var(--bg)}
+#toast:has(button[hidden]){pointer-events:none}
 #toast button{background:transparent;color:inherit;text-decoration:underline;text-underline-offset:4px}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

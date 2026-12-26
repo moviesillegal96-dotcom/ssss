@@ -1,13 +1,17 @@
-import {CALC,bal,closed,indicators,nf,num,opens,pc,pct,period,plan,result,rp,sg,status,summary,used,usedIfStopped} from './calc.js';
+import {CALC,bal,closed,groups,indicators,nf,num,opens,pc,pct,period,plan,result,rp,sg,status,summary,used,usedIfStopped} from './calc.js';
 import {CHECKLIST,GLOSSARY} from './words.js';
-import {fromBackup,load,loadTools,save,saveTools,toBackup} from './store.js';
+import {FEELS,fromBackup,load,loadNotes,loadTheme,loadTools,save,saveNotes,saveTheme,saveTools,toBackup} from './store.js';
+import {LENGTH,checkPin,hasPin,removePin,setPin,waitLeft} from './pin.js';
 
 const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const picked=name=>document.querySelector(`input[name=${name}]:checked`)?.value??'';
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 const rows=l=>l.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
-let{S,T}=load(),closing=null,limitsDirty=false;
+let{S,T}=load(),N=loadNotes(),closing=null,limitsDirty=false,noteDirty=false,noteDay='';
+const two=n=>String(n).padStart(2,'0'),dayKey=(t=Date.now())=>{const d=new Date(t);return`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`};
+// Short when something is saved, longer when a stop begins
+const buzz=p=>navigator.vibrate?.(p);
 
 /* The dial: 240 degrees, 0 at lower left, the limit at lower right */
 const CX=160,CY=150,R=104,A0=150,SWEEP=240;
@@ -39,7 +43,7 @@ const button=(a,t,label,go)=>`<button ${go?'class="go" ':''}data-a="${a}" data-i
 const trade=t=>`<article class="trade"><header class="line"><b>${esc(t.coin)}</b><time>${day(t.opened)}</time><strong>${rp(t.qty*t.entry)}</strong></header>
 <p class="why">${esc(t.why)}</p>${prices(t)}<div class="act">${button('close',t,'Close trade',true)}${button('del',t,'Delete')}</div></article>`;
 const entry=t=>`<details class="trade"><summary><span class="line"><b>${esc(t.coin)}</b><time>${day(t.closed)}</time><strong>${sg(t.pnl)}</strong></span><span class="why">${esc(t.why)}</span>${t.ok?'':'<span class="broke">Rule broken</span>'}</summary>
-${prices(t,true)}<p class="note">Target was ${rp(t.target)}. ${t.ok?'Plan followed.':'Rule broken.'}</p><div class="act">${button('reopen',t,'Reopen to fix')}${button('del',t,'Delete')}</div></details>`;
+${prices(t,true)}<p class="note">Target was ${rp(t.target)}. ${t.ok?'Plan followed.':'Rule broken.'}</p>${t.lesson?`<p class="lesson"><b>Lesson</b> ${esc(t.lesson)}</p>`:''}<div class="act">${button('reopen',t,'Reopen to fix')}${button('del',t,'Delete')}</div></details>`;
 
 function drawToday(){
   const stop=status(S,T),part=k=>Math.min(1,used(S,T,k)/S[k]),f=part('day'),open=opens(T),b=bal(S,T);
@@ -73,7 +77,7 @@ function drawPlan(){
 
 function drawLog(){
   const f=picked('jf'),q=$('j-q').value.trim().toLowerCase(),c=closed(T);
-  const l=c.slice().reverse().filter(t=>(f==='all'||f==='win'&&t.pnl>0||f==='loss'&&t.pnl<0||f==='broke'&&!t.ok)&&t.why.toLowerCase().includes(q));
+  const l=c.slice().reverse().filter(t=>(f==='all'||f==='win'&&t.pnl>0||f==='loss'&&t.pnl<0||f==='broke'&&!t.ok)&&`${t.why} ${t.lesson??''}`.toLowerCase().includes(q));
   $('log').innerHTML=l.map(entry).join('')||`<p class="empty">${c.length?'No trades match.':'Closed trades appear here with your reason and the result after costs.'}</p>`}
 
 function drawChart(){
@@ -90,18 +94,27 @@ function drawResults(){
   $('verdict').textContent=r.verdict[0];$('vwhy').textContent=r.verdict[1];
   $('nums').innerHTML=rows([['Return after costs',pc(r.ret)],['Biggest drop',pc(r.dd)],['Win rate',orNone(r.winRate)],['Rules followed',orNone(r.followed)],['Average win',rp(r.avgWin)],['Average loss',rp(r.avgLoss)]]);
   $('hold').textContent=r.hold===null?'Enter both prices to compare over the same period.':`Holding Bitcoin: ${pc(r.hold)}. Your paper trades: ${pc(r.ret)}.`;
+  const g=groups(T),part=(l,x)=>[l,x.n?`${x.n} ${x.n===1?'trade':'trades'}, ${sg(x.sum)}`:'No trades'];
+  $('split').innerHTML=r.n?`<h2>Where the result comes from</h2><dl class="rows">${rows([part('Rules followed',g.kept),part('Rules broken',g.broken),...g.coins.map(([k,x])=>part(k,x))])}</dl>`:'';
   drawChart()}
+
+function drawNotes(){
+  if(!noteDirty){noteDay=dayKey();const n=N[noteDay];$('n-text').value=n?.text??'';all('[name=feel]').forEach(e=>e.checked=e.value===n?.feel)}
+  $('notes').innerHTML=Object.keys(N).sort().reverse().map(k=>{
+    const n=N[k],c=closed(T).filter(t=>dayKey(t.closed)===k),[y,m,d]=k.split('-');
+    return`<article class="day"><header class="line"><b>${day(new Date(y,m-1,d))}</b><time>${n.feel?FEELS[n.feel]:''}</time>${c.length?`<strong>${sg(c.reduce((s,t)=>s+t.pnl,0))}</strong>`:''}</header><p class="why">${esc(n.text)}</p></article>`}).join('')||'<p class="empty">Your evening notes appear here. A day without a trade is worth a note too.</p>'}
 
 const FIELDS={'s-start':'start','s-quit':'quit','s-risk':'risk','s-day':'day','s-week':'week','s-month':'month','s-fee':'fee','s-tax':'tax'};
 function fill(){
   if(!limitsDirty)for(const i in FIELDS)$(i).value=nf(S[FIELDS[i]],3);
   if(document.activeElement?.form!==$('hf')){$('h-a').value=S.ha?nf(S.ha,2):'';$('h-b').value=S.hb?nf(S.hb,2):''}}
-function draw(){drawToday();drawPlan();drawLog();drawResults();fill()}
+function draw(){drawToday();drawPlan();drawLog();drawResults();drawNotes();fill()}
 
 /* Saving. If the device refuses, the old state comes back. */
-async function commit(s,t){const old=[S,T];S=s;T=t;draw();try{await save(S,T);return true}catch{[S,T]=old;draw();toast('Not saved. Try again.');return false}}
+async function commit(s,t){const old=[S,T],was=status(S,T);S=s;T=t;draw();try{await save(S,T);buzz(!was&&status(S,T)?[90,60,90,60,180]:25);return true}catch{[S,T]=old;draw();toast('Not saved. Try again.');return false}}
 const saveTrade=t=>commit(S,[...T.filter(x=>x.id!==t.id),t]);
 const dropTrade=async t=>{if(await commit(S,T.filter(x=>x.id!==t.id)))toast('Trade deleted',()=>saveTrade(t))};
+async function commitNotes(n){const old=N;N=n;drawNotes();try{await saveNotes(N);return true}catch{N=old;drawNotes();toast('Not saved. Try again.');return false}}
 function toast(m,undo){const t=$('toast'),b=t.children[1];t.children[0].textContent=m;b.hidden=!undo;b.onclick=()=>{t.hidden=true;undo()};t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,undo?8000:3500)}
 
 /* Screens */
@@ -149,14 +162,14 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]'),t=b&&T.find(x=>x.id===b.dataset.id);if(!t)return;
   if(b.dataset.a==='del')dropTrade(t);
   if(b.dataset.a==='reopen'){const{closed:_a,exit:_b,pnl:_c,ok:_d,...o}=t;if(await saveTrade(o)){location.hash='today';toast('Reopened',()=>saveTrade(t))}}
-  if(b.dataset.a==='close'){closing=t;$('cf').reset();$('c-res').textContent='';$('c-t').textContent=`Close ${t.coin} trade`;$('dlg').showModal()}});
+  if(b.dataset.a==='close'){closing=t;$('cf').reset();$('c-learn').value=t.lesson??'';$('c-res').textContent='';$('c-t').textContent=`Close ${t.coin} trade`;$('dlg').showModal()}});
 $('c-out').oninput=()=>{const x=num($('c-out').value);$('c-res').textContent=x>0&&closing?'Result after costs: '+sg(result(S,closing,x)):''};
 $('c-x').onclick=()=>$('dlg').close();
 $('cf').onsubmit=async e=>{
   e.preventDefault();const x=num($('c-out').value),k=picked('cok');
   if(!(x>0))return $('c-res').textContent='Enter the exit price.';if(!k)return $('c-res').textContent='Say if you followed your plan.';
   const t=T.find(a=>a.id===closing?.id);$('dlg').close();
-  if(t&&!t.closed&&await saveTrade({...t,exit:x,pnl:result(S,t,x),ok:k==='y',closed:Date.now()}))toast('Trade closed')};
+  if(t&&!t.closed&&await saveTrade({...t,exit:x,pnl:result(S,t,x),ok:k==='y',lesson:$('c-learn').value.trim(),closed:Date.now()}))toast('Trade closed')};
 $('j-f').onchange=drawLog;$('j-q').oninput=drawLog;
 $('sf').addEventListener('input',()=>limitsDirty=true);
 $('sf').onsubmit=async e=>{
@@ -166,12 +179,66 @@ $('sf').onsubmit=async e=>{
   if(await commit(n,T)){limitsDirty=false;fill();toast('Limits saved')}};
 $('hf').onsubmit=async e=>{e.preventDefault();const a=num($('h-a').value),b=num($('h-b').value);if(!(a>0&&b>0))return toast('Enter both prices.');if(await commit({...S,ha:a,hb:b},T))toast('Comparison saved')};
 $('b-save').onclick=()=>{
-  const d=new Date(),two=n=>String(n).padStart(2,'0'),a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([toBackup(S,T)],{type:'application/json'}));a.download=`paper-journal-${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([toBackup(S,T,N)],{type:'application/json'}));a.download=`paper-journal-${dayKey()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('b-load').onclick=()=>$('b-file').click();
 $('b-file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;let d;try{d=fromBackup(await f.text())}catch{return toast('That is not a backup from this app.')}finally{e.target.value=''}
-  const ids=new Set(d.T.map(t=>t.id));limitsDirty=false;if(await commit(d.S,[...T.filter(t=>!ids.has(t.id)),...d.T]))toast(`Restored ${d.T.length} trades`)};
+  const ids=new Set(d.T.map(t=>t.id));limitsDirty=false;if(await commit(d.S,[...T.filter(t=>!ids.has(t.id)),...d.T])&&await commitNotes({...N,...d.N}))toast(`Restored ${d.T.length} trades`)};
+$('j-pane').onchange=()=>{const n=picked('jpane')==='notes';$('j-notes').hidden=!n;$('j-trades').hidden=n};
+$('nf').addEventListener('input',()=>noteDirty=true);
+$('nf').onsubmit=async e=>{
+  e.preventDefault();const text=$('n-text').value.trim(),feel=picked('feel'),had=!!N[noteDay],n={...N};
+  if(!text&&!had)return toast('Write one sentence first.'),$('n-text').focus();
+  if(text)n[noteDay]={text,feel};else delete n[noteDay];
+  noteDirty=false;if(await commitNotes(n)){buzz(25);toast(text?'Note saved':'Note removed')}else noteDirty=true};
+
+/* Light or dark */
+const setTheme=t=>{if(t==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t};
+all('[name=theme]').forEach(e=>e.checked=e.value===loadTheme());setTheme(loadTheme());
+$('theme').onchange=()=>{setTheme(picked('theme'));saveTheme(picked('theme'))};
+
+/* PIN lock. mode: unlock, set, again, off */
+let mode='',typed='',first='',busy=false,leftAt=0,ticking=0;
+const TITLES={unlock:'Enter your PIN',set:`Choose ${LENGTH} numbers`,again:'Type it once more',off:'Enter your PIN to turn it off'};
+$('keys').innerHTML=[1,2,3,4,5,6,7,8,9,'Cancel',0,'Delete'].map(k=>`<button type="button" data-k="${k}">${k}</button>`).join('');
+function drawLock(msg){
+  if(msg!==undefined)$('l-msg').textContent=msg;
+  const asks=mode==='unlock'||mode==='off',wait=asks?waitLeft():0;
+  if(wait)$('l-msg').textContent=`Too many wrong tries. Wait ${Math.ceil(wait/1000)} seconds.`;
+  clearTimeout(ticking);if(wait)ticking=setTimeout(()=>drawLock(waitLeft()?undefined:''),500);
+  $('l-title').textContent=TITLES[mode];
+  $('l-dots').setAttribute('aria-label',`${typed.length} of ${LENGTH} numbers typed`);
+  $('l-dots').innerHTML=Array.from({length:LENGTH},(_,i)=>`<i class="${i<typed.length?'on':''}"></i>`).join('');
+  all('#keys button').forEach(b=>{b.disabled=b.dataset.k!=='Cancel'&&!!wait;if(b.dataset.k==='Cancel')b.style.visibility=mode==='unlock'?'hidden':''})}
+function openLock(m,msg=''){mode=m;typed='';if($('dlg').open)$('dlg').close();$('toast').hidden=true;document.body.classList.add('locked');$('lock').hidden=false;drawLock(msg)}
+function closeLock(){mode=typed=first='';clearTimeout(ticking);document.body.classList.remove('locked');$('lock').hidden=true;drawPin();drawChart()}
+async function press(k){
+  if(!mode||busy)return;
+  if(k==='Cancel'){if(mode!=='unlock')closeLock();return}
+  if((mode==='unlock'||mode==='off')&&waitLeft())return;
+  if(k==='Delete'){typed=typed.slice(0,-1);return drawLock()}
+  typed+=k;drawLock('');if(typed.length<LENGTH)return;
+  const pin=typed;busy=true;
+  try{
+    if(mode==='set'){first=pin;openLock('again')}
+    else if(mode==='again'){if(pin===first){await setPin(pin);closeLock();toast('PIN lock is on')}else openLock('set','Those two did not match. Start again.')}
+    else if(await checkPin(pin)){const off=mode==='off';if(off)removePin();closeLock();if(off)toast('PIN lock is off')}
+    else{buzz(60);openLock(mode,'Wrong PIN. Try again.')}
+  }catch{openLock(mode,'That did not work. Try again.')}finally{busy=false}}
+$('keys').onclick=e=>{const b=e.target.closest('button');if(b)press(b.dataset.k)};
+addEventListener('keydown',e=>{if(!mode||e.ctrlKey||e.metaKey)return;if(/^\d$/.test(e.key))press(e.key);if(e.key==='Backspace')press('Delete');if(e.key==='Escape')press('Cancel')});
+function drawPin(){const on=hasPin();$('pin-set').textContent=on?'Turn PIN lock off':'Set a PIN';
+  $('pin-about').textContent=on?'The app asks for your PIN when it opens, and after one minute in the background.':'Asks for a PIN when the app opens. A forgotten PIN cannot be recovered, so save a backup first.'}
+$('pin-set').onclick=()=>openLock(hasPin()?'off':'set');
+// Back from the background: lock after a minute, and redraw because the day may have changed
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return leftAt=Date.now();
+  if(hasPin()&&mode!=='unlock'&&leftAt&&Date.now()-leftAt>=60000)openLock('unlock');draw()});
+
+// A plain message goes away at the next touch, so it never covers a button. Undo stays.
+addEventListener('pointerdown',()=>{if($('toast').children[1].hidden)$('toast').hidden=true},true);
 addEventListener('hashchange',go);new ResizeObserver(()=>current==='results'&&drawChart()).observe($('chart'));
 
+drawPin();if(hasPin())openLock('unlock');
 draw();go();

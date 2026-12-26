@@ -45,6 +45,10 @@ export function summary(S,T){const c=closed(T),n=c.length,W=c.filter(t=>t.pnl>0)
   const verdict=n<50?['Not enough data yet',`${n} of 50 paper trades closed. Any result before 50 can easily be luck.`]:ret<=0?['This strategy is losing','After 50 or more trades it has not made money after costs.']:hold===null?['Profitable on paper so far','Compare it with holding Bitcoin below before you trust it.']:ret>hold?['Beating Bitcoin on paper so far','That is a good sign, not a guarantee. Real trades add slippage and pressure.']:['Holding Bitcoin did better','The strategy made money, but doing nothing made more.'];
   return{n,ret,dd,hold,verdict,winRate:n?W.length/n*100:null,followed:n?c.filter(t=>t.ok).length/n*100:null,avgWin:av(W),avgLoss:av(L)}}
 
+/* where the result comes from: count and total for closed trades in each group */
+export function groups(T){const c=closed(T),g=f=>{const l=c.filter(f);return{n:l.length,sum:l.reduce((s,t)=>s+t.pnl,0)}};
+  return{kept:g(t=>t.ok),broken:g(t=>!t.ok),coins:[...new Set(c.map(t=>t.coin))].sort().map(k=>[k,g(t=>t.coin===k)])}}
+
 /* calculators: [id,name,what it does,[[key,label,example,'p' for percent]],sum] */
 const F=['fee','Fee per buy or sell %','0,3','p'],X=['tax','Tax on each sale %','0,21','p'];
 export const CALC=[

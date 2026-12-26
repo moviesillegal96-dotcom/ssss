@@ -19,11 +19,11 @@ const usual=structuredClone(T);
 const stopped=[...T.slice(0,3),{...T[3],exit:4.6e7,ok:true,closed:day(24,14),pnl:result(S,T[3],4.6e7)}];
 const b=await chromium.launch();
 const list=trades=>JSON.stringify({S,T:trades});
-const broken=[calm[0],{...calm[1],ok:false},...usual.slice(2)];
+const broken=[calm[0],{...calm[1],ok:false,lesson:'I moved the stop. Next time I leave it alone.'},...usual.slice(2)];
 const type=p=>p.evaluate(()=>{for(const[i,v]of Object.entries({'t-why':'Third test of 1,42 miliar and it held.','t-in':'1.500.000.000','t-stop':'1.425.000.000','t-tar':'1.720.000.000'}))document.getElementById(i).value=v;document.getElementById('tf').dispatchEvent(new Event('input'))});
 const SHOTS=[['today','#today',usual],['today-stop','#today',stopped],['new','#new',calm,type],['new-stop','#new',stopped],
   ['tools','#tools',usual],['tools-open','#tools',usual,p=>p.click('#k-size summary')],['checklist','#tools',usual,async p=>{await p.check('[value=pre]');await p.click('#pre label')}],['words','#tools',usual,p=>p.check('[value=words]')],
-  ['journal','#journal',broken,p=>p.click('#log summary')],['results','#results',stopped],['results-empty','#results',[]],['limits','#limits',usual],['close','#today',usual,async p=>{await p.click('[data-a=close]');await p.fill('#c-out','51.000.000')}]];
+  ['journal','#journal',broken,p=>p.click('#log details:nth-child(2) summary')],['lock','#limits',usual,async p=>{await p.click('#pin-set');for(const k of'123')await p.click(`[data-k="${k}"]`)}],['notes','#journal',usual,async p=>{await p.check('[value=notes]');await p.check('[value=calm]');await p.fill('#n-text','Two good hours. I skipped a late ETH entry.');await p.click('#nf .go')}],['results','#results',[...broken.slice(0,2),...stopped.slice(2)]],['results-empty','#results',[]],['limits','#limits',usual],['close','#today',usual,async p=>{await p.click('[data-a=close]');await p.fill('#c-out','51.000.000')}]];
 for(const[name,hash,trades,act]of SHOTS)for(const colorScheme of['light','dark']){
   const c=await b.newContext({viewport:{width:360,height:780},deviceScaleFactor:2,colorScheme,locale:'id-ID'}),p=await c.newPage();p.setDefaultTimeout(4000);
   p.on('pageerror',e=>console.log('ERROR',name,e.message));

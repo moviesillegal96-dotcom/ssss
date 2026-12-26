@@ -81,3 +81,7 @@ test('results and verdict match the original on 2000 random journals',()=>{
     assert.deepEqual([...drawn.nums.innerHTML.matchAll(/<b>(.*?)<\/b>/g)].map(m=>m[1]),[C.pc(r.ret),C.pc(r.dd),p(r.winRate),p(r.followed),C.rp(r.avgWin),C.rp(r.avgLoss)]);
     assert.equal(drawn.hold.textContent,r.hold===null?'Enter both prices to compare over the same period.':`Holding Bitcoin: ${C.pc(r.hold)}. Your paper trades: ${C.pc(r.ret)}.`)}
   assert.equal(seen.size,5)});
+
+test('groups add up to the whole result',()=>{
+  for(let i=0;i<300;i++){const[S,T]=journal(),g=C.groups(T),total=C.bal(S,T)-S.start,near=x=>assert.ok(Math.abs(x-total)<1e-6);
+    near(g.kept.sum+g.broken.sum);near(g.coins.reduce((s,[,x])=>s+x.sum,0));assert.equal(g.kept.n+g.broken.n,C.closed(T).length)}});

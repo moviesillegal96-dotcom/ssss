@@ -14,7 +14,7 @@
     <div class="in">
       <header>
         <div><h1 id="st"></h1><p id="why"></p></div>
-        <a class="limits" href="#limits" aria-label="Your limits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"/></svg></a>
+        <a class="limits" href="#limits" aria-label="Limits and settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"/></svg></a>
       </header>
       <div id="dial" role="img">
         <svg viewBox="0 0 320 238" aria-hidden="true">
@@ -62,22 +62,34 @@
 
 <section id="v-journal" class="in" hidden>
   <h1 class="title">Journal</h1>
-  <label>Search reasons<input id="j-q" type="search"></label>
+  <fieldset class="pick" id="j-pane"><legend class="hush">Show</legend><label><input type="radio" name="jpane" value="trades" checked><span>Trades</span></label><label><input type="radio" name="jpane" value="notes"><span>Evening notes</span></label></fieldset>
+  <div id="j-trades">
+  <label>Search reasons and lessons<input id="j-q" type="search"></label>
   <fieldset class="pick" id="j-f"><legend class="hush">Show</legend><label><input type="radio" name="jf" value="all" checked><span>All</span></label><label><input type="radio" name="jf" value="win"><span>Wins</span></label><label><input type="radio" name="jf" value="loss"><span>Losses</span></label><label><input type="radio" name="jf" value="broke"><span>Rule broken</span></label></fieldset>
   <div id="log"></div>
+  </div>
+  <div id="j-notes" hidden>
+    <form id="nf" autocomplete="off">
+      <fieldset class="pick"><legend>How was today?</legend><label><input type="radio" name="feel" value="calm"><span>Calm</span></label><label><input type="radio" name="feel" value="rushed"><span>Rushed</span></label><label><input type="radio" name="feel" value="none"><span>Did not trade</span></label></fieldset>
+      <label>What will you do the same, or differently?<textarea id="n-text" rows="3" maxlength="2000"></textarea></label>
+      <button class="go">Save note for today</button>
+    </form>
+    <div id="notes"></div>
+  </div>
 </section>
 
 <section id="v-results" class="in" hidden>
   <h1 class="title" id="verdict"></h1><p class="note" id="vwhy"></p>
   <svg id="chart" role="img" aria-label="Paper balance after each closed trade"></svg>
   <dl id="nums" class="rows"></dl>
+  <div id="split"></div>
   <h2>Compared with holding Bitcoin</h2>
   <form id="hf" autocomplete="off"><div class="two"><label>BTC price at the start<span class="unit rp"><input id="h-a" class="price" inputmode="decimal"></span></label><label>BTC price now<span class="unit rp"><input id="h-b" class="price" inputmode="decimal"></span></label></div><button>Compare</button></form>
   <p id="hold"></p>
 </section>
 
 <section id="v-limits" class="in" hidden>
-  <header class="back"><a href="#today" aria-label="Back to Today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></a><h1>Your limits</h1></header>
+  <header class="back"><a href="#today" aria-label="Back to Today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></a><h1>Limits and settings</h1></header>
   <form id="sf" autocomplete="off">
     <fieldset><legend>Balance</legend>
       <label>Paper starting balance<span class="unit rp"><input id="s-start" class="price" inputmode="decimal"></span></label>
@@ -97,6 +109,11 @@
   <p class="note">Your journal is saved only on this device. Make a backup often.</p>
   <div class="two"><button id="b-save" type="button">Save backup</button><button id="b-load" type="button">Restore backup</button></div>
   <input type="file" id="b-file" accept=".json,application/json" hidden>
+  <h2>PIN lock</h2>
+  <p class="note" id="pin-about"></p>
+  <button type="button" id="pin-set"></button>
+  <h2>Look</h2>
+  <fieldset class="pick" id="theme"><legend class="hush">Light or dark</legend><label><input type="radio" name="theme" value="auto" checked><span>Same as phone</span></label><label><input type="radio" name="theme" value="light"><span>Light</span></label><label><input type="radio" name="theme" value="dark"><span>Dark</span></label></fieldset>
 </section>
 </main>
 
@@ -107,10 +124,16 @@
   <a href="#journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h4M2 10h4M2 14h4M2 18h4M9.5 8h5M9.5 12H16M9.5 16H14"/><rect width="16" height="20" x="4" y="2" rx="2"/></svg>Journal</a>
   <a href="#results"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16M19 9l-5 5-4-4-3 3"/></svg>Results</a>
 </div></nav>
+<section id="lock" aria-labelledby="l-title" hidden><div class="in">
+  <h1 id="l-title"></h1><p id="l-msg" aria-live="polite"></p>
+  <div id="l-dots" role="img"></div>
+  <div id="keys"></div>
+</div></section>
 <div id="toast" role="status" hidden><span></span><button type="button" hidden>Undo</button></div>
 <dialog id="dlg" aria-labelledby="c-t"><h2 id="c-t">Close trade</h2><form id="cf" autocomplete="off">
   <label>Exit price<span class="unit rp"><input id="c-out" class="price" inputmode="decimal"></span></label>
   <fieldset class="pick"><legend>Did you follow your plan?</legend><label><input type="radio" name="cok" value="y"><span>Yes</span></label><label><input type="radio" name="cok" value="n"><span>No, I broke a rule</span></label></fieldset>
+  <label>What did you learn? You can skip this<textarea id="c-learn" rows="2" maxlength="500"></textarea></label>
   <p id="c-res" aria-live="polite"></p>
   <div class="act"><button class="go">Close trade</button><button type="button" id="c-x">Cancel</button></div></form></dialog>
 <script type="module" src="app.js"></script>
