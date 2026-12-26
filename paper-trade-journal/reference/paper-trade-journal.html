@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paper trade journal</title>
+<meta name="claude:search" content="A phone-style paper trading journal for BTC and ETH. You plan a trade, it works out the position size from your risk limit, and it stops you from adding trades once a daily, weekly or monthly loss limit is hit. It also has 16 trading calculators, a checklist, a glossary, a balance chart and a comparison with holding Bitcoin. White and graphite with ice blue. Also known as a trading log, trade tracker or risk calculator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15181c);--ink:light-dark(#1c1f24,#f1f4f6);--dim:light-dark(#59616b,#a4adb7);--line:light-dark(#dfe3e7,#333941);--ice:light-dark(#bfe3f5,#1f4a60);--soft:light-dark(#f3f5f7,#1f2429);--red:#c9261b;--bad:light-dark(#b81f15,#ff8a80);--good:light-dark(#0b6a94,#8fd3f4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip;padding-bottom:88px}
+h1,h2,p{margin:0}h2{font-size:21px;line-height:1.2;font-weight:600;margin:28px 0 12px}
+main,.in{max-width:760px;margin:auto;padding-inline:18px}
+.dim{color:var(--dim)}small,.small{font-size:14px}.bad{color:var(--bad)}.good{color:var(--good)}
+button{font:600 16px "Inter Tight",system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--soft);color:var(--ink);cursor:pointer}
+button.go{background:var(--ink);color:var(--bg)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid light-dark(#0b6a94,#8fd3f4);outline-offset:2px}
+label{display:block;font-weight:500}input,select,textarea{display:block;width:100%;margin-top:5px;min-height:46px;padding:9px 12px;font:16px "Inter Tight",system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid light-dark(#9aa3ad,#66707b);border-radius:10px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}form{display:grid;gap:14px}
+.check{display:flex;gap:12px;align-items:center;min-height:44px}.check input{width:24px;height:24px;min-height:0;margin:0;flex:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#hero{background:var(--ice);padding-block:26px 30px}#hero.stop{background:var(--red);color:#fff}
+#hero h1{font-size:clamp(34px,9vw,52px);line-height:1.05;font-weight:700;letter-spacing:-.02em;margin-bottom:8px}
+#hero p{max-width:46ch}#bal{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:24px;font-weight:600;font-size:21px}#bal span{display:block;font-size:14px;font-weight:500}
+.lim{display:grid;gap:18px}.lim b{font-weight:600}.lim div>p{display:flex;justify-content:space-between;gap:10px}
+.track{height:14px;border-radius:7px;background:var(--soft);overflow:hidden;margin-top:6px}.track i{display:block;height:100%;background:light-dark(#4fa9d3,#5fb9e2)}.track i.full{background:var(--red)}
+.item{padding:14px 0;border-top:1px solid var(--line)}.item:last-child{border-bottom:1px solid var(--line)}.item header{display:flex;justify-content:space-between;gap:12px;font-weight:600}.item .row{margin-top:10px}.item p{overflow-wrap:anywhere}
+.empty{padding:22px;background:var(--soft);border-radius:12px}
+</style>
+<div id="hero"><div class="in"><h1 id="st">Loading your journal</h1><p id="why">Getting your saved trades.</p>
+<div id="bal"></div></div></div>
+<main id="app" hidden>
+<section id="v-today">
+<h2>Loss limits used</h2><div class="lim" id="lims"></div>
+<h2>Open paper trades</h2><div id="open"></div>
+</section>
+
+<section id="v-new" hidden>
+<h2>Plan a paper trade</h2>
+<p class="empty" id="blocked" hidden></p>
+<form id="tf" autocomplete="off">
+<label>Coin<select id="t-coin"><option>BTC</option><option>ETH</option></select></label>
+<label>Why this trade? One sentence.<textarea id="t-why" rows="2" maxlength="300"></textarea></label>
+<label>Entry price in rupiah<input id="t-in" class="price" inputmode="decimal"></label>
+<div class="two"><label>Stop loss price<input id="t-stop" class="price" inputmode="decimal"></label>
+<label>Target price<input id="t-tar" class="price" inputmode="decimal"></label></div>
+<div id="calc" class="empty" aria-live="polite"></div>
+<label class="check"><input type="checkbox" id="t-ok">This follows my rules. It is not FOMO.</label>
+<button class="go" id="t-save">Save paper trade</button>
+</form>
+</section>
+
+<section id="v-tools" hidden>
+<style>
+#v-tools details{border-top:1px solid var(--line)}#v-tools details:last-child{border-bottom:1px solid var(--line)}
+#v-tools summary{min-height:52px;padding:14px 0;font-weight:600;cursor:pointer}#v-tools details>div{display:grid;gap:14px;padding-bottom:22px}
+.out{background:var(--ice);border-radius:12px;padding:14px 16px;overflow-wrap:anywhere}.out p{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}.out b{font-weight:600;font-size:18px}
+#gloss dt{font-weight:600;margin-top:14px}#gloss dd{margin:0}
+</style>
+<h2>Calculators</h2>
+<p class="dim small" style="margin-bottom:14px">The numbers inside are examples. Change them to yours. Results are sums, not predictions.</p>
+<label>Find a calculator or word<input id="q-tool" type="search"></label>
+<div id="calcs" style="margin-top:18px"></div>
+<h2>Before every trade</h2>
+<div id="pre"></div><p id="pre-r" style="margin:10px 0"></p><button type="button" id="pre-x">Clear checklist</button>
+<h2>Trading words</h2><dl id="gloss" style="margin:0"></dl>
+</section>
+
+<section id="v-journal" hidden>
+<h2>Journal</h2>
+<div class="two"><label>Show<select id="j-f"><option value="all">All closed</option><option value="win">Wins</option><option value="loss">Losses</option><option value="broke">Rules broken</option></select></label>
+<label>Search reasons<input id="j-q" type="search"></label></div>
+<div id="log" style="margin-top:18px"></div>
+</section>
+
+<section id="v-results" hidden>
+<style>
+#nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px;margin-top:22px}#nums b{display:block;font-size:25px;line-height:1.2;font-weight:600}
+#chart{display:block;width:100%;height:210px}
+</style>
+<h2 id="verdict"></h2><p class="dim" id="vwhy"></p>
+<svg id="chart" role="img" aria-label="Paper balance after each closed trade"></svg>
+<div id="nums"></div>
+<h2>Compared with holding Bitcoin</h2>
+<form id="hf" autocomplete="off"><div class="two"><label>BTC price when you started<input id="h-a" class="price" inputmode="decimal"></label><label>BTC price now<input id="h-b" class="price" inputmode="decimal"></label></div><button>Compare</button></form>
+<p id="hold" style="margin-top:14px"></p>
+</section>
+
+<section id="v-limits" hidden>
+<h2>Your limits</h2>
+<form id="sf" autocomplete="off">
+<label>Paper starting balance (Rp)<input id="s-start" class="price" inputmode="decimal"></label>
+<label>Quit if the balance falls to (Rp)<input id="s-quit" class="price" inputmode="decimal"></label>
+<div class="two">
+<label>Max loss per trade %<input id="s-risk" inputmode="decimal"></label>
+<label>Max loss per day %<input id="s-day" inputmode="decimal"></label>
+<label>Max loss per week %<input id="s-week" inputmode="decimal"></label>
+<label>Max loss per month %<input id="s-month" inputmode="decimal"></label></div>
+<div class="two"><label>Fee per buy or sell %<input id="s-fee" inputmode="decimal"></label>
+<label>Tax on each sale %<input id="s-tax" inputmode="decimal"></label></div>
+<p class="dim small">The 0,3% fee is an assumption. Replace it with your exchange's real fee. The 0,21% sale tax is the Indonesian rate on a licensed local exchange under PMK 50/2025. It is 1% on foreign platforms. Some exchanges already include tax in the fee they show, so do not count it twice.</p>
+<button class="go">Save limits</button></form>
+<h2>Backup</h2>
+<p class="dim small" id="where"></p>
+<div class="row" style="margin-top:12px"><button id="b-save" type="button">Save JSON backup</button><button id="b-load" type="button">Restore backup</button><input type="file" id="b-file" accept=".json,application/json" hidden></div>
+</section>
+</main>
+
+<style>
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);z-index:2}nav div{max-width:760px;margin:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:6px 4px}
+nav a{display:grid;place-items:center;min-height:50px;border-radius:10px;color:var(--dim);text-decoration:none;font-size:13px;font-weight:600}nav a[aria-current]{background:var(--ice);color:var(--ink)}
+#toast{position:fixed;inset:auto 16px 78px;max-width:500px;margin:auto;background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;z-index:3}
+dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);width:min(460px,calc(100% - 32px));padding:22px}dialog::backdrop{background:#0009}dialog h2{margin-top:0}
+</style>
+<nav aria-label="Screens"><div><a href="#today">Today</a><a href="#new">New</a><a href="#tools">Tools</a><a href="#journal">Journal</a><a href="#results">Results</a><a href="#limits">Limits</a></div></nav>
+<div id="toast" role="status" hidden><span></span><button type="button" hidden>Undo</button></div>
+<dialog id="dlg"><h2 id="c-t">Close trade</h2><form id="cf" autocomplete="off">
+<label>Exit price in rupiah<input id="c-out" class="price" inputmode="decimal"></label>
+<p id="c-res" aria-live="polite"></p>
+<label>Did you follow your plan?<select id="c-ok"><option value="">Choose one</option><option value="y">Yes</option><option value="n">No, I broke a rule</option></select></label>
+<div class="row"><button class="go">Close trade</button><button type="button" id="c-x">Cancel</button></div></form></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const nf=(n,d=0)=>Number(n).toLocaleString('id-ID',{maximumFractionDigits:d});
+const rp=n=>(n<0?'−':'')+'Rp'+nf(Math.abs(n),Math.abs(n)<100?4:0),sg=n=>(n>0?'+':'')+rp(n),pc=n=>(n<0?'−':'')+nf(Math.abs(n),1)+'%';
+const num=s=>{s=String(s).replace(/[Rp\s]/gi,'');if(!s)return NaN;if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s))s=s.replace(/,/g,'');else s=s.replace(',','.');return /^\d*\.?\d+$|^\d+\.$/.test(s)?+s:NaN};
+const pct=s=>{s=String(s).trim().replace(',','.');return /^\d+(\.\d+)?$/.test(s)?+s:NaN};
+const DEF={start:1e6,quit:8e5,risk:1,day:2,week:3,month:6,fee:.3,tax:.21,ha:0,hb:0};
+let S={...DEF},T=[],put=null,del=null,mode='',closing=null,dirty=false,ready=false;
+const KEY='paper-journal-v1';
+
+/* sums */
+const closed=()=>T.filter(t=>t.closed).sort((a,b)=>a.closed-b.closed),opens=()=>T.filter(t=>!t.closed).sort((a,b)=>b.opened-a.opened);
+const bal=()=>S.start+closed().reduce((s,t)=>s+t.pnl,0);
+const result=(t,x)=>t.qty*(x-t.entry)-t.qty*((x+t.entry)*S.fee+x*S.tax)/100;
+function since(k){const d=new Date();d.setHours(0,0,0,0);if(k==='week')d.setDate(d.getDate()-(d.getDay()+6)%7);if(k==='month')d.setDate(1);return +d}
+function used(k){const from=since(k);let b=S.start,c=0,low=0;for(const t of closed()){if(t.closed<from)b+=t.pnl;else{c+=t.pnl;low=Math.min(low,c)}}return b>0?-low/b*100:100}
+function status(){
+  if(bal()<=S.quit)return['Quit line reached',`Your balance is at or below ${rp(S.quit)}. This is the point where you said you would stop.`];
+  if(used('month')>=S.month-1e-6)return['Stop until next month','You hit your monthly loss limit. Review your journal before trading again.'];
+  if(used('week')>=S.week-1e-6)return['Stop until Monday','You hit your weekly loss limit. No more trades this week.'];
+  const d=closed().filter(t=>t.closed>=since('day'));
+  if(used('day')>=S.day-1e-6)return['Stop for today','You hit your daily loss limit. Come back tomorrow.'];
+  if(d.some((t,i)=>i&&t.pnl<0&&d[i-1].pnl<0))return['Stop for today','You lost two trades in a row. Do not try to win it back.'];
+  if(d.some(t=>t.ok===false))return['Stop for today','You broke one of your rules. That counts even if the trade won.'];
+  return null}
+function plan(){const e=num($('t-in').value),s=num($('t-stop').value),g=num($('t-tar').value);
+  if(!(e>0&&s>0&&g>0))return{m:'Fill in entry, stop and target to see your position size.'};
+  if(s>=e)return{m:'The stop loss must be below the entry price.'};if(g<=e)return{m:'The target must be above the entry price.'};
+  const b=bal(),f=S.fee/100,z=f+S.tax/100,cash=b-opens().reduce((a,t)=>a+t.qty*t.entry*(1+f),0),unit=(e-s)+f*e+z*s;
+  const qty=Math.min(b*S.risk/100/unit,Math.max(0,cash)/(e*(1+f)));
+  if(qty*e<1)return{m:'No paper cash left. Close an open trade first.'};
+  const loss=qty*unit,win=qty*((g-e)-f*e-z*g);return{e,s,g,qty,loss,win,r:win/loss}}
+
+/* drawing */
+function toast(m,undo){const t=$('toast'),b=t.children[1];t.children[0].textContent=m;b.hidden=!undo;b.onclick=()=>{t.hidden=true;undo()};t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,undo?8000:3500)}
+function drawCalc(){const p=plan();$('calc').innerHTML=p.m?esc(p.m):`<b>Paper size: ${rp(p.qty*p.e)}</b> (${nf(p.qty,8)} ${esc($('t-coin').value)})<br>If the stop hits: <span class="bad">${rp(-p.loss)}</span>. If the target hits: <span class="good">${sg(p.win)}</span>.<br>${p.r>=2?`Possible gain is ${nf(p.r,1)}x the loss, after costs.`:`<span class="bad">Possible gain is only ${nf(Math.max(0,p.r),1)}x the loss after costs. You need at least 2x.</span>`}`}
+function item(t){const w=new Date(t.closed||t.opened).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  return`<article class="item"><header><span>${esc(t.coin)}, ${w}</span>${t.closed?`<span class="${t.pnl<0?'bad':'good'}">${sg(t.pnl)}</span>`:`<span>${rp(t.qty*t.entry)}</span>`}</header><p>${esc(t.why)}</p><p class="dim small">Entry ${rp(t.entry)}, stop ${rp(t.stop)}, target ${rp(t.target)}${t.closed?`, exit ${rp(t.exit)}. ${t.ok?'Plan followed.':'Rule broken.'}`:'.'}</p><div class="row">${t.closed?`<button data-a="reopen" data-id="${esc(t.id)}">Reopen to fix</button>`:`<button class="go" data-a="close" data-id="${esc(t.id)}">Close trade</button>`}<button data-a="del" data-id="${esc(t.id)}">Delete</button></div></article>`}
+function drawLog(){const f=$('j-f').value,q=$('j-q').value.toLowerCase(),l=closed().reverse().filter(t=>(f==='all'||f==='win'&&t.pnl>0||f==='loss'&&t.pnl<0||f==='broke'&&!t.ok)&&t.why.toLowerCase().includes(q));
+  $('log').innerHTML=l.map(item).join('')||`<p class="empty">${closed().length?'No trades match.':'Closed trades appear here with your reason and the result after costs.'}</p>`}
+function drawChart(){const s=$('chart'),w=s.clientWidth,h=210;if(!w)return;let b=S.start;const p=[b,...closed().map(t=>b+=t.pnl)];
+  if(p.length<2){s.innerHTML=`<text x="0" y="110" fill="var(--dim)" font-size="15">Your balance line starts after the first closed trade.</text>`;return}
+  const lo=Math.min(...p),hi=Math.max(...p),r=hi-lo||1,X=i=>4+i*(w-8)/(p.length-1),Y=v=>170-(v-lo)/r*130;
+  s.innerHTML=`<line x1="0" x2="${w}" y1="${Y(S.start)}" y2="${Y(S.start)}" stroke="var(--line)" stroke-width="2"/><polyline fill="none" stroke="var(--good)" stroke-width="3" stroke-linejoin="round" points="${p.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/><circle cx="${X(p.length-1)}" cy="${Y(p.at(-1))}" r="5" fill="var(--good)"/><text x="0" y="20" font-size="14" fill="var(--dim)">High ${rp(hi)}</text><text x="0" y="200" font-size="14" fill="var(--dim)">Low ${rp(lo)}</text>`}
+function drawResults(){const c=closed(),n=c.length,W=c.filter(t=>t.pnl>0),L=c.filter(t=>t.pnl<0),av=a=>a.length?a.reduce((s,t)=>s+t.pnl,0)/a.length:0,ret=(bal()/S.start-1)*100;
+  let b=S.start,pk=b,dd=0;for(const t of c){b+=t.pnl;pk=Math.max(pk,b);dd=Math.max(dd,(pk-b)/pk*100)}
+  const hold=S.ha>0&&S.hb>0?(S.hb/S.ha-1)*100:null;
+  const v=n<50?['Not enough data yet',`${n} of 50 paper trades closed. Any result before 50 can easily be luck.`]:ret<=0?['This strategy is losing','After 50 or more trades it has not made money after costs.']:hold===null?['Profitable on paper so far','Compare it with holding Bitcoin below before you trust it.']:ret>hold?['Beating Bitcoin on paper so far','That is a good sign, not a guarantee. Real trades add slippage and pressure.']:['Holding Bitcoin did better','The strategy made money, but doing nothing made more.'];
+  $('verdict').textContent=v[0];$('vwhy').textContent=v[1];
+  $('nums').innerHTML=[['Return after costs',pc(ret)],['Biggest drop',pc(dd)],['Win rate',n?pc(W.length/n*100):'No trades'],['Rules followed',n?pc(c.filter(t=>t.ok).length/n*100):'No trades'],['Average win',rp(av(W))],['Average loss',rp(av(L))]].map(([a,x])=>`<div><b>${x}</b><span class="dim">${a}</span></div>`).join('');
+  $('hold').textContent=hold===null?'Enter both prices to compare over the same period.':`Holding Bitcoin: ${pc(hold)}. Your paper trades: ${pc(ret)}.`;drawChart()}
+const map={'s-start':'start','s-quit':'quit','s-risk':'risk','s-day':'day','s-week':'week','s-month':'month','s-fee':'fee','s-tax':'tax'};
+function fill(){if(!dirty)for(const i in map)$(i).value=nf(S[map[i]],3);if(document.activeElement?.form!==$('hf')){$('h-a').value=S.ha?nf(S.ha,2):'';$('h-b').value=S.hb?nf(S.hb,2):''}}
+function draw(){if(!ready)return;const s=status(),b=bal(),n=closed().length;$('app').hidden=false;$('hero').className=s?'stop':'';
+  $('st').textContent=s?s[0]:'Inside your limits';$('why').textContent=s?s[1]:'No good setup? Skipping is a valid choice.';
+  $('bal').innerHTML=`<div><span>Paper balance</span>${rp(b)}</div><div><span>Profit or loss</span>${sg(b-S.start)}</div><div><span>Trades closed</span>${n} of 50</div>`;
+  $('lims').innerHTML=[['Today','day'],['This week','week'],['This month','month']].map(([l,k])=>{const u=used(k),p=Math.min(100,u/S[k]*100);return`<div><p><b>${l}</b><span class="dim">${pc(u)} of ${pc(S[k])}</span></p><div class="track"><i class="${p>=99.99?'full':''}" style="width:${p}%"></i></div></div>`}).join('');
+  $('open').innerHTML=opens().map(item).join('')||'<p class="empty">No open trades. Tap New when you have a setup you can explain in one sentence.</p>';
+  $('blocked').hidden=!s;$('blocked').textContent=s?s[0]+'. '+s[1]+' You can still use the calculator, but saving is off.':'';$('t-save').disabled=!!s;
+  $('where').textContent=mode==='db'?'Saved privately to your Claude account, so it opens on your phone and laptop.':'Saved only in this browser. Make a backup often.';
+  fill();drawCalc();drawLog();drawResults()}
+function go(){const h=location.hash.slice(1),v=h&&$('v-'+h)?h:'today';document.querySelectorAll('main>section').forEach(e=>e.hidden=e.id!=='v-'+v);document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));scrollTo(0,0);if(ready)drawChart()}
+
+/* saving */
+const okT=t=>t&&typeof t.id==='string'&&/^t[\w-]+$/.test(t.id)&&['entry','stop','target','qty','opened'].every(k=>Number.isFinite(t[k]))&&typeof t.why==='string'&&typeof t.coin==='string'&&(!t.closed||[t.closed,t.pnl,t.exit].every(Number.isFinite));
+const cleanS=o=>{const r={...DEF};for(const k in DEF)if(Number.isFinite(o?.[k])&&o[k]>=0)r[k]=o[k];if(!(r.start>0))r.start=DEF.start;return r};
+const fail=()=>toast('Not saved. Check your connection and try again.');
+async function saveT(t){const i=T.findIndex(x=>x.id===t.id),old=T[i];if(i<0)T.push(t);else T[i]=t;draw();try{await put(t.id,t);return true}catch{T=T.filter(x=>x.id!==t.id);if(old)T.push(old);draw();fail();return false}}
+async function dropT(t){T=T.filter(x=>x.id!==t.id);draw();try{await del(t.id);toast('Trade deleted',()=>saveT(t))}catch{T.push(t);draw();fail()}}
+async function saveS(n){const old=S;S=n;draw();try{await put('prefs',n);return true}catch{S=old;draw();fail();return false}}
+function local(){mode='local';try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');S=cleanS(d.S);T=(d.T||[]).filter(okT)}catch{}
+  put=del=async()=>localStorage.setItem(KEY,JSON.stringify({S,T}));ready=true;draw()}
+async function boot(){
+  if(!window.claude?.use)return local();
+  const slow=setTimeout(()=>{if(!ready)$('why').textContent='Still connecting. If this stays, close the page and open it again.'},10000);
+  try{const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]),id=db&&user?await user.id():null;
+    if(!id){clearTimeout(slow);return local()}
+    const base='data/users/'+id,q={};const chain=(k,f)=>q[k]=(q[k]||Promise.resolve()).catch(()=>{}).then(f);
+    put=(k,v)=>chain(k,()=>db.doc(base+'/'+k).set(v));del=k=>chain(k,()=>db.doc(base+'/'+k).delete());
+    db.collection(base).onSnapshot(s=>{if(!ready&&s.metadata?.fromCache&&!s.docs.length)return;const t=[];let p=null;for(const d of s.docs){const v=d.data();if(d.id==='prefs')p=v;else if(okT(v))t.push({...v})}
+      T=t;S=cleanS(p);mode='db';ready=true;clearTimeout(slow);draw()},()=>{if(!ready){$('st').textContent='Could not load';$('why').textContent='Your trades are safe. Close the page and open it again.'}});
+  }catch{clearTimeout(slow);$('st').textContent='Could not load';$('why').textContent='Close the page and open it again.'}}
+
+/* tools: [id,name,what it does,[[key,label,example,'p' for percent]],sum] */
+const F=['fee','Fee per buy or sell %','0,3','p'],X=['tax','Tax on each sale %','0,21','p'];
+const CALC=[
+['size','Position size','How much to buy so a stop loss costs only what you planned.',[['b','Balance (Rp)','1.000.000'],['r','Risk per trade %','1','p'],['e','Entry price','1.500.000.000'],['s','Stop loss price','1.425.000.000'],F,X],v=>{if(v.s>=v.e)return'The stop loss must be below the entry.';const u=v.e-v.s+v.e*v.fee/100+v.s*(v.fee+v.tax)/100,q=Math.min(v.b*v.r/100/u,v.b/(v.e*(1+v.fee/100)));return[['Buy for',rp(q*v.e)],['Coin amount',nf(q,8)],['Loss if the stop hits',rp(q*u)],['Stop distance',pc((v.e-v.s)/v.e*100)]]}],
+['pl','Profit or loss','What you really keep after costs and tax.',[['m','Money used to buy (Rp)','200.000'],['e','Buy price','1.500.000.000'],['x','Sell price','1.600.000.000'],F,X],v=>{const q=v.m/v.e,o=q*v.x,c=v.m*v.fee/100+o*(v.fee+v.tax)/100,n=o-v.m-c;return[['Before costs',sg(o-v.m)],['Fees and tax',rp(c)],['You keep',sg(n)],['Return',pc(n/v.m*100)]]}],
+['be','Break-even price','The price where you neither win nor lose after costs.',[['e','Buy price','1.500.000.000'],F,X],v=>{const p=v.e*(1+v.fee/100)/(1-(v.fee+v.tax)/100);return[['Break-even',rp(p)],['Price must rise',nf((p/v.e-1)*100,2)+'%']]}],
+['rr','Risk to reward','Compares the possible gain with the possible loss.',[['e','Entry price','1.500.000.000'],['s','Stop loss price','1.425.000.000'],['t','Target price','1.700.000.000'],F,X],v=>{if(!(v.s<v.e&&v.t>v.e))return'The stop must be below entry and the target above it.';const c=x=>v.e*v.fee/100+x*(v.fee+v.tax)/100,l=v.e-v.s+c(v.s),g=v.t-v.e-c(v.t);if(g<=0)return'Fees and tax eat the whole gain. Skip it.';return[['Gain compared with loss',nf(g/l,2)+'x'],['Win rate needed to break even',pc(l/(l+g)*100)],['Meets your 2x rule',g/l>=2?'Yes':'No']]}],
+['tar','Target from 2x or 3x','Finds the sell price that gives the reward you want, before costs.',[['e','Entry price','1.500.000.000'],['s','Stop loss price','1.425.000.000'],['k','Reward multiple','2']],v=>v.s>=v.e?'The stop loss must be below the entry.':[['Target price',rp(v.e+(v.e-v.s)*v.k)],['Price must rise',pc((v.e-v.s)*v.k/v.e*100)]]],
+['atr','Stop loss from ATR','ATR is the average daily price move. A stop closer than that is often hit by normal noise.',[['e','Entry price','1.500.000.000'],['a','ATR from your chart','40.000.000'],['k','ATR multiple','2']],v=>v.a*v.k>=v.e?'The stop would be below zero. Check the ATR.':[['Stop loss price',rp(v.e-v.a*v.k)],['Distance',pc(v.a*v.k/v.e*100)]]],
+['avg','Average buy price','Your real average after buying more than once. Use 0 for a buy you did not make.',[['m1','Buy 1 money','200.000'],['p1','Buy 1 price','1.500.000.000'],['m2','Buy 2 money','200.000'],['p2','Buy 2 price','1.400.000.000'],['m3','Buy 3 money','0'],['p3','Buy 3 price','0']],v=>{let m=0,q=0;for(const i of[1,2,3])if(v['m'+i]>0){if(!(v['p'+i]>0))return'Add a price for buy '+i+'.';m+=v['m'+i];q+=v['m'+i]/v['p'+i]}return q?[['Average price',rp(m/q)],['Total money in',rp(m)],['Total coins',nf(q,8)],['Remember','Adding to a loser raises your risk']]:'Enter at least one buy.'}],
+['chg','Percent change','How far a price moved.',[['a','Old price','1.500.000.000'],['b','New price','1.425.000.000']],v=>[['Change',nf((v.b/v.a-1)*100,2)+'%'],['Difference',sg(v.b-v.a)]]],
+['usd','Dollar to rupiah','Changes a dollar price into rupiah. Check today\'s rate yourself.',[['u','Price in dollars','100'],['k','Rupiah for 1 dollar','16.000']],v=>[['In rupiah',rp(v.u*v.k)]]],
+['rec','Recover from a loss','Why big losses are so hard to fix.',[['l','You lost %','20','p']],v=>v.l>=100?'At 100% there is nothing left to recover with.':[['Gain needed to get back',pc(v.l/(100-v.l)*100)]]],
+['str','Losing streak','What a bad run does to you, and how likely it is. Assumes each trade is independent.',[['b','Balance (Rp)','1.000.000'],['r','Risk per trade %','1','p'],['k','Losses in a row','6'],['w','Your win rate %','40','p'],['n','Number of trades','50']],v=>{const k=Math.round(v.k),n=Math.round(v.n);if(k<1||n<1||k>500||n>5000||v.w>100||v.r>100)return'Use 1 to 500 losses, up to 5.000 trades and percentages up to 100.';const q=1-v.w/100;let s=Array(k).fill(0),hit=0;s[0]=1;for(let i=0;i<n;i++){const z=Array(k).fill(0);for(let j=0;j<k;j++){z[0]+=s[j]*(1-q);if(j+1===k)hit+=s[j]*q;else z[j+1]+=s[j]*q}s=z}const e=v.b*(1-v.r/100)**k;return[['Balance after the streak',rp(e)],['Total drop',pc((1-e/v.b)*100)],['Chance it happens at least once',pc(hit*100)]]}],
+['exp','Expectancy','The average result per trade. If it is below zero, more trades only lose more.',[['w','Win rate %','40','p'],['g','Average win (Rp)','20.000'],['l','Average loss (Rp)','10.000'],['n','Number of trades','50']],v=>{if(v.w>100)return'Win rate cannot be above 100%.';const x=v.w/100*v.g-(1-v.w/100)*v.l;return[['Average per trade',sg(x)],['Over all trades',sg(x*v.n)],['Profit factor',v.w<100&&v.l>0?nf(v.w*v.g/((100-v.w)*v.l),2):'No losses']]}],
+['goal','Goal check','The return a money goal really demands.',[['a','Starting money (Rp)','1.000.000'],['b','Goal (Rp)','20.000.000'],['d','Days','150']],v=>{if(v.b<=v.a)return'The goal must be above your starting money.';if(!(v.d>0))return'Enter the number of days.';const g=v.b/v.a;return[['Needed every day',nf((g**(1/v.d)-1)*100,2)+'%'],['Needed every 30 days',nf((g**(30/v.d)-1)*100,1)+'%'],['Total growth',nf(g,1)+'x']]}],
+['cost','Cost of trading often','Fees and tax you pay even if the price never moves.',[['m','Money per trade (Rp)','200.000'],['n','Trades per month','30'],F,X],v=>{const c=v.m*(2*v.fee+v.tax)/100;return[['Cost per round trip',rp(c)],['Cost per month',rp(c*v.n)],['Share of one trade\'s money',pc(c*v.n/v.m*100)]]}],
+['lev','Leverage danger','Shows how small a move wipes out a futures position. Rough estimate; the exchange closes you earlier.',[['m','Your money (Rp)','200.000'],['x','Leverage','10']],v=>v.x<1?'Leverage starts at 1.':[['Position size',rp(v.m*v.x)],['Move against you that wipes you out','about '+pc(100/v.x)],['Loss from a 1% move',rp(v.m*v.x/100)]]]
+];
+const GL=[['Spot','You buy the real coin. If it falls 10%, you lose 10%.'],['Futures and leverage','Trading with borrowed size. At 10x, a fall of about 10% can take all the money in that trade.'],['Stop loss','A price where you sell to limit a loss. Buy at 100, stop at 95, planned loss 5. In a fast fall you may sell lower.'],['Take profit or target','The price where you plan to sell for a gain. Buy at 100, target 110.'],['Risk to reward','Risk 5 to gain 10 is a 2x trade. You then need to win more than 1 in 3 trades before costs.'],['Drawdown','The fall from your highest balance. From 1.200.000 to 900.000 is 25%.'],['Slippage','You expected 100 but got 101 because the price moved or few people were selling.'],['Spread','The gap between the best buy and sell price. Buyers at 99 and sellers at 101 is a spread of 2.'],['Liquidity','How easily you can trade without moving the price. BTC has much more than small coins.'],['Volatility','How much price swings. A coin moving 8% a day is more volatile than one moving 2%.'],['Market order','Buys or sells now at the best available price. Fast, but slippage is possible.'],['Limit order','Trades only at your price or better. It may never fill.'],['Candle','One period on the chart. It shows the open, high, low and close.'],['Support','An area where price stopped falling before. It can break.'],['Resistance','An area where price stopped rising before. It can break too.'],['Trend','Higher highs and higher lows is an uptrend. The opposite is a downtrend.'],['Moving average','The average closing price of the last periods. SMA 20 on a daily chart uses 20 days.'],['RSI','Speed of recent moves from 0 to 100. Above 70 is called overbought, but price can keep rising.'],['ATR','The average size of recent moves. If ATR is 40 juta, a stop 10 juta away is very tight.'],['Volume','How much was traded. A breakout with low volume is less convincing.'],['Backtest','Testing exact rules on old prices. Good past results do not promise future ones.'],['Overfitting','Adjusting rules until they fit old data perfectly. They usually fail on new data.'],['FOMO','Fear of missing out. Buying because it already went up is a common sign.'],['Seed phrase','The words that control a wallet. Anyone who asks for them is trying to steal from you.'],['Pump and dump','A group pushes a small coin up, then sells to late buyers.']];
+const PRE=['I can say my reason in one sentence','I know the price where I am wrong','The loss is no more than my limit, after costs and tax','The possible gain is at least 2x the loss','I am not trying to win back a loss','I am calm, awake and not rushing','I checked for big news today','I am not copying a signal group or video','I can lose this money without it affecting school, family or needs'];
+const CK='paper-journal-tools';let mem={};try{mem=JSON.parse(localStorage.getItem(CK))||{}}catch{}
+const keep=()=>{try{localStorage.setItem(CK,JSON.stringify(mem))}catch{}};
+$('calcs').innerHTML=CALC.map(([id,n,d,f])=>`<details id="k-${id}"><summary>${n}</summary><div><p class="dim">${d}</p><div class="two">${f.map(([k,l,x])=>`<label>${l}<input id="k-${id}-${k}" inputmode="decimal" autocomplete="off" value="${esc(mem[id+'-'+k]??x)}"></label>`).join('')}</div><div class="out" aria-live="polite"></div></div></details>`).join('')
++`<details id="k-ind"><summary>Moving average and RSI</summary><div><p class="dim">Paste daily closing prices, oldest first, one per line. They describe the past. They do not tell you to buy or sell.</p><label>Closing prices<textarea id="k-ind-p" rows="5"></textarea></label><div class="out" aria-live="polite"></div></div></details>`;
+const show=(id,r)=>document.querySelector(`#k-${id} .out`).innerHTML=typeof r==='string'?esc(r):r.map(([a,b])=>`<p><span>${esc(a)}</span><b>${esc(b)}</b></p>`).join('');
+function calc(c){const v={};for(const[k,l,,p]of c[3]){v[k]=(p?pct:num)($(`k-${c[0]}-${k}`).value);if(!Number.isFinite(v[k]))return show(c[0],'Check this number: '+l);if(!(v[k]>0)&&!['fee','tax','w'].includes(k)&&c[0]!=='avg')return show(c[0],'This must be above zero: '+l)}show(c[0],c[4](v))}
+function ind(){const raw=$('k-ind-p').value.split(/[\n;\t]+/).map(s=>s.trim()).filter(Boolean),p=raw.map(num),n=p.length;if(!n)return show('ind','Paste at least 15 prices for RSI, 20 for SMA 20 and 50 for SMA 50.');const bad=p.findIndex(x=>!(x>0));if(bad>=0)return show('ind',`Line ${bad+1} is not a price.`);
+  const sma=k=>n<k?`Needs ${k} prices`:rp(p.slice(-k).reduce((a,b)=>a+b)/k);let R='Needs 15 prices';if(n>14){let g=0,l=0;for(let i=1;i<n;i++){const d=p[i]-p[i-1],u=Math.max(d,0),w=Math.max(-d,0);if(i<=14){g+=u/14;l+=w/14}else{g=(g*13+u)/14;l=(l*13+w)/14}}R=g+l===0?'50':nf(100*g/(g+l),1)}
+  show('ind',[['Prices read',nf(n)],['Last price',rp(p[n-1])],['SMA 20',sma(20)],['SMA 50',sma(50)],['RSI 14',R]])}
+CALC.forEach(c=>{calc(c);$('k-'+c[0]).addEventListener('input',e=>{mem[e.target.id.slice(2)]=e.target.value;keep();calc(c)})});ind();$('k-ind-p').oninput=ind;
+$('gloss').innerHTML=GL.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+$('pre').innerHTML=PRE.map((t,i)=>`<label class="check"><input type="checkbox" id="pre-${i}">${t}</label>`).join('');
+const preR=()=>{const n=document.querySelectorAll('#pre input:checked').length;$('pre-r').innerHTML=n===PRE.length?'<b>All checked.</b> It can still lose, so keep the planned size.':`<b>${n} of ${PRE.length} checked.</b> If one is missing, skip the trade.`};
+$('pre').addEventListener('change',preR);$('pre-x').onclick=()=>{document.querySelectorAll('#pre input').forEach(e=>e.checked=false);preR()};preR();
+$('q-tool').oninput=()=>{const q=$('q-tool').value.trim().toLowerCase();document.querySelectorAll('#calcs>details,#gloss>div').forEach(e=>e.hidden=!!q&&!(e.id?e.querySelector('summary').textContent+e.querySelector('p').textContent:e.textContent).toLowerCase().includes(q))};
+
+/* events */
+document.querySelectorAll('.price').forEach(e=>e.addEventListener('change',()=>{const n=num(e.value);if(n>0)e.value=nf(n,8)}));
+$('tf').addEventListener('input',()=>ready&&drawCalc());$('tf').addEventListener('change',()=>ready&&drawCalc());
+$('tf').onsubmit=async e=>{e.preventDefault();if(!ready||status())return;const p=plan(),why=$('t-why').value.trim();
+  if(!why)return toast('Write your reason first.'),$('t-why').focus();if(p.m)return toast(p.m);if(p.r<2)return toast('Possible gain is under 2x the loss. Skip this one.');if(!$('t-ok').checked)return toast('Confirm that it follows your rules.');
+  $('t-save').disabled=true;const now=Date.now(),ok=await saveT({id:'t'+now.toString(36)+Math.random().toString(36).slice(2,6),coin:$('t-coin').value,why,entry:p.e,stop:p.s,target:p.g,qty:p.qty,opened:now});draw();
+  if(ok){$('tf').reset();drawCalc();location.hash='today';toast('Paper trade saved')}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const t=T.find(x=>x.id===b.dataset.id);if(!t)return;
+  if(b.dataset.a==='del')dropT(t);
+  if(b.dataset.a==='reopen'){const{closed:_a,exit:_b,pnl:_c,ok:_d,...o}=t;saveT(o).then(k=>{if(k){location.hash='today';toast('Reopened',()=>saveT(t))}})}
+  if(b.dataset.a==='close'){closing=t;$('cf').reset();$('c-res').textContent='';$('c-t').textContent='Close '+t.coin+' trade';$('dlg').showModal()}});
+$('c-out').oninput=()=>{const x=num($('c-out').value);$('c-res').textContent=x>0&&closing?'Result after costs: '+sg(result(closing,x)):''};
+$('c-x').onclick=()=>$('dlg').close();
+$('cf').onsubmit=async e=>{e.preventDefault();const x=num($('c-out').value),k=$('c-ok').value;if(!(x>0))return $('c-res').textContent='Enter the exit price.';if(!k)return $('c-res').textContent='Say if you followed your plan.';
+  const t=T.find(a=>a.id===closing?.id);$('dlg').close();if(t&&!t.closed&&await saveT({...t,exit:x,pnl:result(t,x),ok:k==='y',closed:Date.now()}))toast('Trade closed')};
+$('j-f').onchange=drawLog;$('j-q').oninput=drawLog;
+$('sf').addEventListener('input',()=>dirty=true);
+$('sf').onsubmit=async e=>{e.preventDefault();if(!ready)return;const n={...S};for(const i in map)n[map[i]]=(i==='s-start'||i==='s-quit'?num:pct)($(i).value);
+  if(!Object.values(map).every(k=>Number.isFinite(n[k])))return toast('Check the numbers. One is empty or not valid.');if(!(n.start>0&&n.quit<n.start))return toast('The quit line must be below the starting balance.');
+  if(![n.risk,n.day,n.week,n.month].every(v=>v>0&&v<=100)||n.fee>=10||n.tax>=10)return toast('Limits must be above 0 and up to 100%.');
+  if(await saveS(n)){dirty=false;fill();toast('Limits saved')}};
+$('hf').onsubmit=async e=>{e.preventDefault();const a=num($('h-a').value),b=num($('h-b').value);if(!(a>0&&b>0))return toast('Enter both prices.');if(await saveS({...S,ha:a,hb:b}))toast('Comparison saved')};
+$('b-save').onclick=async()=>{const d=new Date(),data=JSON.stringify({app:KEY,S,T},null,1),name=`paper-journal-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
+  const dl=window.claude?.use?await claude.use('downloads'):null;
+  try{if(dl)await dl.save({filename:name,data});else{await navigator.clipboard.writeText(data);toast('Backup copied. Paste it into a note.')}}catch{toast('Backup was not saved.')}};
+$('b-load').onclick=()=>$('b-file').click();
+$('b-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!ready)return;try{const d=JSON.parse(await f.text());if(d.app!==KEY||!Array.isArray(d.T))throw 0;const l=d.T.filter(okT);
+  for(const t of l)if(!await saveT(t))return;dirty=false;if(await saveS(cleanS(d.S)))toast(`Restored ${l.length} trades`)}catch{toast('That is not a backup from this app.')}};
+addEventListener('hashchange',go);const ro=new ResizeObserver(()=>ready&&drawChart());ro.observe($('chart'));
+go();boot();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
