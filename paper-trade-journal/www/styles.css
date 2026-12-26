@@ -1,0 +1,107 @@
+@font-face{font-family:"Inter Tight";src:url(fonts/inter-tight.woff2) format("woff2");font-weight:100 900;font-display:block}
+
+/* White and graphite do the work. Ice blue only means "limit used" or "you are here". Red only means stop. */
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#fff,#121518);
+  --ink:light-dark(#1b1f24,#eef2f5);
+  --dim:light-dark(#59616b,#a2abb5);
+  --line:light-dark(#dde1e5,#2d3339);
+  --soft:light-dark(#eff2f4,#23282e);
+  --press:light-dark(#e0e5e9,#30373e);
+  --focus:light-dark(#0b6a94,#a9dcf5);
+  /* The instrument panel is graphite in both themes, so ice blue always has contrast */
+  --panel:light-dark(#1b1f24,#1d2227);
+  --p-ink:#f4f7f9;
+  --p-dim:#a7b0ba;
+  --p-track:#3a424b;
+  --p-tick:#68727d;
+  --ice:#a9dcf5;
+  --stop:#c9261b;
+  --stop-tick:#ff5a4d;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 "Inter Tight",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,p,dl,dd{margin:0}
+.in{max-width:560px;margin-inline:auto;padding-inline:20px}
+svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+/* Instrument panel */
+#cluster{background:var(--panel);color:var(--p-ink);padding:calc(18px + env(safe-area-inset-top)) 0 22px;transition:background-color .25s var(--ease);--focus:var(--ice)}
+#cluster header{display:flex;justify-content:space-between;gap:12px}
+#st{font-size:24px;line-height:1.15;font-weight:600;letter-spacing:-.01em}
+#why{color:var(--p-dim);font-size:15px;margin-top:4px;max-width:34ch}
+.limits{flex:none;display:grid;place-items:center;width:48px;height:48px;margin:-10px -12px 0 0;color:var(--p-ink);border-radius:10px}
+.limits:active{background:#ffffff1f}
+.limits svg{width:24px;height:24px}
+
+#dial{position:relative;max-width:360px;margin:14px auto 0}
+#dial svg{display:block;width:100%;overflow:visible}
+#dial path{stroke-linecap:butt}
+#d-track,#d-fill,#d-next{stroke-width:16}
+#d-track{stroke:var(--p-track)}
+#d-fill{stroke:var(--ice)}
+#d-next{stroke:var(--ice);stroke-dasharray:2 3}
+#d-mark{stroke:var(--p-ink);stroke-width:3}
+#d-ticks line{stroke:var(--p-tick);stroke-width:1.5;stroke-linecap:butt}
+#d-ticks line.major{stroke:var(--p-ink);stroke-width:2}
+#d-ticks line.end{stroke:var(--stop-tick);stroke-width:4}
+#d-ticks text{fill:var(--p-dim);stroke:none;font-size:13px;font-weight:500;dominant-baseline:central}
+#d-read{position:absolute;inset:31% 0 auto;text-align:center;font-size:14px;color:var(--p-dim)}
+#d-read b{display:block;color:var(--p-ink);font-size:76px;line-height:.95;font-weight:600;letter-spacing:-.045em}
+#d-read i{font-style:normal;font-size:32px;font-weight:500;letter-spacing:0;margin-left:3px;color:var(--p-dim)}
+#d-rp{position:absolute;inset:auto 0 0;text-align:center;font-size:15px;font-weight:500}
+#d-if{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:12px;font-size:14px;color:var(--p-dim)}
+#d-if:empty{display:none}
+#d-if::before{content:"";flex:none;width:22px;height:10px;background:repeating-linear-gradient(90deg,var(--ice) 0 2px,transparent 2px 5px)}
+#d-if b{color:var(--p-ink);font-weight:600}
+
+#longer{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:22px;font-size:14px}
+#longer p{display:flex;justify-content:space-between;gap:8px}
+#longer span{color:var(--p-dim)}
+#longer b{font-weight:500}
+.bar{height:6px;margin-top:7px;background:var(--p-track);border-right:3px solid var(--stop-tick)}
+.bar i{display:block;height:100%;background:var(--ice);transform-origin:left;transition:transform .7s var(--ease)}
+
+/* Stopped: the whole panel turns red. Nothing else in the app does. */
+#cluster.stop{--panel:var(--stop);--p-dim:#ffe3e0;--p-track:#8f1710;--p-tick:#f0a49e;--ice:#fff;--stop-tick:#fff}
+
+/* Balance */
+#bal{display:grid;grid-template-columns:auto auto auto;justify-content:space-between;gap:12px;padding-block:18px}
+#bal div{display:flex;flex-direction:column-reverse}
+#bal dt{font-size:13px;color:var(--dim)}
+#bal dd{font-size:19px;font-weight:600;line-height:1.3;letter-spacing:-.01em}
+
+/* Open trades */
+h2{font-size:17px;font-weight:600;line-height:1.2;padding:18px 0 14px;border-top:1px solid var(--line)}
+.trade+.trade{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
+.trade header{display:flex;align-items:baseline;gap:8px;font-size:15px}
+.trade header b{font-size:19px;font-weight:600}
+.trade header time{color:var(--dim)}
+.trade header strong{margin-left:auto;font-size:19px;font-weight:600}
+p{text-wrap:pretty}
+.trade>p{margin-top:4px;overflow-wrap:anywhere}
+.trade dl{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+.trade dt{font-size:13px;color:var(--dim)}
+.trade dd{font-size:14px;font-weight:500}
+.act{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px}
+button{font:600 16px "Inter Tight",system-ui,sans-serif;min-height:50px;padding:0 18px;border:0;border-radius:8px;background:var(--soft);color:var(--ink)}
+button:active{background:var(--press)}
+button.go{background:var(--ink);color:var(--bg)}
+button.go:active{opacity:.8}
+.empty{color:var(--dim);max-width:36ch}
+
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav div{max-width:560px;margin:auto;display:grid;grid-template-columns:repeat(5,1fr);padding:0 6px}
+nav a{position:relative;display:grid;place-items:center;align-content:center;gap:3px;min-height:64px;color:var(--dim);text-decoration:none;font-size:12.5px;font-weight:500}
+nav svg{width:23px;height:23px}
+nav a:active{color:var(--ink)}
+nav a[aria-current]{color:var(--ink);font-weight:600}
+nav a[aria-current]::before{content:"";position:absolute;top:-1px;width:36px;height:3px;background:var(--ink)}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
