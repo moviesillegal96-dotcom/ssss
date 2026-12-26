@@ -112,6 +112,12 @@
   <h2>PIN lock</h2>
   <p class="note" id="pin-about"></p>
   <button type="button" id="pin-set"></button>
+  <button type="button" id="finger-set" hidden></button>
+  <div id="remind" hidden>
+    <h2>Evening reminder</h2>
+    <label class="check"><input type="checkbox" id="r-on"><span>Remind me to write in my journal</span></label>
+    <label id="r-when">Every day at about<input type="time" id="r-time" required></label>
+  </div>
   <h2>Look</h2>
   <fieldset class="pick" id="theme"><legend class="hush">Light or dark</legend><label><input type="radio" name="theme" value="auto" checked><span>Same as phone</span></label><label><input type="radio" name="theme" value="light"><span>Light</span></label><label><input type="radio" name="theme" value="dark"><span>Dark</span></label></fieldset>
 </section>

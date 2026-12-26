@@ -1,15 +1,16 @@
 import {CALC,bal,closed,groups,indicators,nf,num,opens,pc,pct,period,plan,result,rp,sg,status,summary,used,usedIfStopped} from './calc.js';
 import {CRYPTO,DECIDE,MONEY,TRADING} from './money.js';
 import {CHECKLIST,GLOSSARY} from './words.js';
-import {FEELS,fromBackup,load,loadNotes,loadTheme,loadTools,save,saveNotes,saveTheme,saveTools,toBackup} from './store.js';
-import {LENGTH,checkPin,hasPin,removePin,setPin,waitLeft} from './pin.js';
+import {FEELS,fromBackup,load,loadNotes,loadRemind,loadTheme,loadTools,save,saveNotes,saveRemind,saveTheme,saveTools,toBackup} from './store.js';
+import {LENGTH,checkPin,fingerOn,hasPin,removePin,setFinger,setPin,waitLeft} from './pin.js';
+import {bars,canFinger,finger,hideApp,native,onBack,onReminder,remind,saveFile} from './device.js';
 
 const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const picked=name=>document.querySelector(`input[name=${name}]:checked`)?.value??'';
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 const rows=l=>l.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
-let{S,T}=load(),N=loadNotes(),closing=null,limitsDirty=false,noteDirty=false,noteDay='';
+let{S,T}=load(),N=loadNotes(),closing=null,limitsDirty=false,noteDirty=false,noteDay='',drawnDay='';
 const two=n=>String(n).padStart(2,'0'),dayKey=(t=Date.now())=>{const d=new Date(t);return`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`};
 // Short when something is saved, longer when a stop begins
 const buzz=p=>navigator.vibrate?.(p);
@@ -109,7 +110,7 @@ const FIELDS={'s-start':'start','s-quit':'quit','s-risk':'risk','s-day':'day','s
 function fill(){
   if(!limitsDirty)for(const i in FIELDS)$(i).value=nf(S[FIELDS[i]],3);
   if(document.activeElement?.form!==$('hf')){$('h-a').value=S.ha?nf(S.ha,2):'';$('h-b').value=S.hb?nf(S.hb,2):''}}
-function draw(){drawToday();drawPlan();drawLog();drawResults();drawNotes();fill()}
+function draw(){drawnDay=dayKey();drawToday();drawPlan();drawLog();drawResults();drawNotes();fill()}
 
 /* Saving. If the device refuses, the old state comes back. */
 async function commit(s,t){const old=[S,T],was=status(S,T);S=s;T=t;draw();try{await save(S,T);buzz(!was&&status(S,T)?[90,60,90,60,180]:25);return true}catch{[S,T]=old;draw();toast('Not saved. Try again.');return false}}
@@ -125,7 +126,7 @@ function go(){
   const from=ORDER.indexOf(current),to=ORDER.indexOf(v);current=v;
   for(const k of ORDER)$('v-'+k).hidden=k!==v;
   all('nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-  scrollTo(0,0);if(v==='results')drawChart();
+  scrollTo(0,0);drawBars();if(v==='results')drawChart();
   if(from>=0&&!calm.matches)$('v-'+v).animate([{opacity:0,transform:`translateX(${to>from?24:-24}px)`},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.22,1,.36,1)'})}
 
 /* Tools */
@@ -182,9 +183,9 @@ $('sf').onsubmit=async e=>{
   if(![n.risk,n.day,n.week,n.month].every(v=>v>0&&v<=100)||n.fee>=10||n.tax>=10)return toast('Limits must be above 0 and up to 100%.');
   if(await commit(n,T)){limitsDirty=false;fill();toast('Limits saved')}};
 $('hf').onsubmit=async e=>{e.preventDefault();const a=num($('h-a').value),b=num($('h-b').value);if(!(a>0&&b>0))return toast('Enter both prices.');if(await commit({...S,ha:a,hb:b},T))toast('Comparison saved')};
-$('b-save').onclick=()=>{
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([toBackup(S,T,N)],{type:'application/json'}));a.download=`paper-journal-${dayKey()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('b-save').onclick=async()=>{try{if(await saveFile(`paper-journal-${dayKey()}.json`,toBackup(S,T,N)))toast('Backup saved')}catch{toast('Backup not saved. Try another place.')}};
+// Files sent through chat apps often lose their type, so the phone may show every file
+if(native)$('b-file').removeAttribute('accept');
 $('b-load').onclick=()=>$('b-file').click();
 $('b-file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;let d;try{d=fromBackup(await f.text())}catch{return toast('That is not a backup from this app.')}finally{e.target.value=''}
@@ -200,7 +201,11 @@ $('nf').onsubmit=async e=>{
 /* Light or dark */
 const setTheme=t=>{if(t==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t};
 all('[name=theme]').forEach(e=>e.checked=e.value===loadTheme());setTheme(loadTheme());
-$('theme').onchange=()=>{setTheme(picked('theme'));saveTheme(picked('theme'))};
+$('theme').onchange=()=>{setTheme(picked('theme'));saveTheme(picked('theme'));drawBars()};
+// Icons in the phone's own bars must stand out from what is behind them. Older phones give the bars their own dark strip.
+const night=matchMedia('(prefers-color-scheme:dark)');
+function drawBars(){const dark=getComputedStyle(document.body,'::before').height==='0px'||!!mode||(picked('theme')==='auto'?night.matches:picked('theme')==='dark');bars(dark||current==='today',dark)}
+night.onchange=drawBars;
 
 /* PIN lock. mode: unlock, set, again, off */
 let mode='',typed='',first='',busy=false,leftAt=0,ticking=0;
@@ -214,12 +219,15 @@ function drawLock(msg){
   $('l-title').textContent=TITLES[mode];
   $('l-dots').setAttribute('aria-label',`${typed.length} of ${LENGTH} numbers typed`);
   $('l-dots').innerHTML=Array.from({length:LENGTH},(_,i)=>`<i class="${i<typed.length?'on':''}"></i>`).join('');
-  all('#keys button').forEach(b=>{b.disabled=b.dataset.k!=='Cancel'&&!!wait;if(b.dataset.k==='Cancel')b.style.visibility=mode==='unlock'?'hidden':''})}
-function openLock(m,msg=''){mode=m;typed='';if($('dlg').open)$('dlg').close();$('toast').hidden=true;document.body.classList.add('locked');$('lock').hidden=false;drawLock(msg)}
-function closeLock(){mode=typed=first='';clearTimeout(ticking);document.body.classList.remove('locked');$('lock').hidden=true;drawPin();drawChart()}
+  all('#keys button').forEach(b=>{b.disabled=b.dataset.k!=='Cancel'&&!!wait;if(b.dataset.k==='Cancel'){b.style.visibility=mode==='unlock'&&!fingerOn()?'hidden':'';b.textContent=mode==='unlock'?'Fingerprint':'Cancel'}})}
+function openLock(m,msg=''){mode=m;typed='';if($('dlg').open)$('dlg').close();$('toast').hidden=true;document.body.classList.add('locked');$('lock').hidden=false;drawLock(msg);drawBars()}
+function closeLock(){mode=typed=first='';clearTimeout(ticking);document.body.classList.remove('locked');$('lock').hidden=true;drawPin();drawChart();drawBars()}
+// Shows the phone's own fingerprint screen. Cancel falls back to the PIN.
+let asking=false;
+async function askFinger(){if(asking||mode!=='unlock'||!fingerOn())return;asking=true;const ok=await finger();asking=false;if(ok&&mode==='unlock')closeLock()}
 async function press(k){
   if(!mode||busy)return;
-  if(k==='Cancel'){if(mode!=='unlock')closeLock();return}
+  if(k==='Cancel')return mode==='unlock'?askFinger():closeLock();
   if((mode==='unlock'||mode==='off')&&waitLeft())return;
   if(k==='Delete'){typed=typed.slice(0,-1);return drawLock()}
   typed+=k;drawLock('');if(typed.length<LENGTH)return;
@@ -227,22 +235,53 @@ async function press(k){
   try{
     if(mode==='set'){first=pin;openLock('again')}
     else if(mode==='again'){if(pin===first){await setPin(pin);closeLock();toast('PIN lock is on')}else openLock('set','Those two did not match. Start again.')}
-    else if(await checkPin(pin)){const off=mode==='off';if(off)removePin();closeLock();if(off)toast('PIN lock is off')}
+    else if(await checkPin(pin)){const off=mode==='off';if(off)await removePin();closeLock();if(off)toast('PIN lock is off')}
     else{buzz(60);openLock(mode,'Wrong PIN. Try again.')}
   }catch{openLock(mode,'That did not work. Try again.')}finally{busy=false}}
 $('keys').onclick=e=>{const b=e.target.closest('button');if(b)press(b.dataset.k)};
 addEventListener('keydown',e=>{if(!mode||e.ctrlKey||e.metaKey)return;if(/^\d$/.test(e.key))press(e.key);if(e.key==='Backspace')press('Delete');if(e.key==='Escape')press('Cancel')});
 function drawPin(){const on=hasPin();$('pin-set').textContent=on?'Turn PIN lock off':'Set a PIN';
-  $('pin-about').textContent=on?'The app asks for your PIN when it opens, and after one minute in the background.':'Asks for a PIN when the app opens. A forgotten PIN cannot be recovered, so save a backup first.'}
+  $('pin-about').textContent=on?'The app asks for your PIN when it opens, and after one minute in the background.':'Asks for a PIN when the app opens. A forgotten PIN cannot be recovered, so save a backup first.';
+  $('finger-set').hidden=!native||!on;$('finger-set').textContent=fingerOn()?'Stop using fingerprint':'Use fingerprint too'}
+$('finger-set').onclick=async()=>{
+  if(!fingerOn()){if(!await canFinger())return toast('No fingerprint is set up on this phone.');if(!await finger())return toast('Fingerprint was not confirmed.')}
+  await setFinger(!fingerOn());drawPin();toast(fingerOn()?'Fingerprint is on':'Fingerprint is off')};
 $('pin-set').onclick=()=>openLock(hasPin()?'off':'set');
 // Back from the background: lock after a minute, and redraw because the day may have changed
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)return leftAt=Date.now();
-  if(hasPin()&&mode!=='unlock'&&leftAt&&Date.now()-leftAt>=60000)openLock('unlock');draw()});
+  if(hasPin()&&mode!=='unlock'&&leftAt&&Date.now()-leftAt>=60000){openLock('unlock');askFinger()}draw()});
+// Left open past midnight: a new day starts with a new limit
+setInterval(()=>{if(dayKey()!==drawnDay)draw()},15000);
+
+/* Evening reminder. Only in the Android app. */
+let rem=loadRemind();
+$('remind').hidden=!native;
+const drawRemind=()=>{$('r-on').checked=rem.on;$('r-time').value=rem.time;$('r-when').hidden=!rem.on};
+$('remind').onchange=async()=>{
+  const next={on:$('r-on').checked,time:$('r-time').value||rem.time};
+  try{
+    if(!await remind(next.on?next.time:'',true)){next.on=false;toast('Notifications are off. Allow them for this app in Android settings.')}
+    else toast(next.on?`Reminder set for ${next.time}`:'Reminder is off');
+    rem=next;await saveRemind(rem)}catch{toast('That did not work. Try again.')}
+  drawRemind()};
+// Android forgets reminders when an app is force stopped, so it is set again at every start
+if(native){drawRemind();if(rem.on)remind(rem.time).then(ok=>{if(!ok){rem.on=false;drawRemind()}}).catch(()=>{})}
+onReminder(()=>{location.hash='journal';$('j-pane').querySelector('[value=notes]').click()});
+
+onBack(()=>{
+  if(mode==='unlock')hideApp();else if(mode)closeLock();else if($('dlg').open)$('dlg').close();
+  else if(current!=='today')location.hash='today';else hideApp()});
+
+// The keyboard needs the room, so the bottom bar steps aside while typing
+let tall=innerHeight,wide=innerWidth;
+addEventListener('resize',()=>{
+  if(innerWidth!==wide){wide=innerWidth;tall=0}tall=Math.max(tall,innerHeight);
+  document.body.classList.toggle('typing',innerHeight<tall-150&&!!document.activeElement?.matches('input,textarea'));drawBars()});
 
 // A plain message goes away at the next touch, so it never covers a button. Undo stays.
 addEventListener('pointerdown',()=>{if($('toast').children[1].hidden)$('toast').hidden=true},true);
 addEventListener('hashchange',go);new ResizeObserver(()=>current==='results'&&drawChart()).observe($('chart'));
 
-drawPin();if(hasPin())openLock('unlock');
+drawPin();if(hasPin()){openLock('unlock');askFinger()}
 draw();go();

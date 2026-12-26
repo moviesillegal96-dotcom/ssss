@@ -1,0 +1,13 @@
+{
+  "appId": "com.papertradejournal.app",
+  "appName": "Paper Trade Journal",
+  "webDir": "www",
+  "backgroundColor": "#1b1f24",
+  "loggingBehavior": "none",
+  "server": { "errorPath": "old-webview.html" },
+  "android": { "minWebViewVersion": 123 },
+  "plugins": {
+    "SystemBars": { "initialViewportFitValueHint": "cover" },
+    "LocalNotifications": { "smallIcon": "ic_reminder", "iconColor": "#1b1f24" }
+  }
+}
