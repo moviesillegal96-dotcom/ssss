@@ -1,6 +1,6 @@
 # Paper Trade Journal
 
-An offline Android app for practising trades on paper, with loss limits that tell you when to stop. No real trading, no exchange login, no internet.
+An offline Android app for practising trades on paper, with loss limits that tell you when to stop. No real trading, no exchange login, and it works fully offline.
 
 ## Install
 

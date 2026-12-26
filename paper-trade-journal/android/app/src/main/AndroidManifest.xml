@@ -37,8 +37,9 @@
 
     <!-- Permissions -->
 
-    <!-- No internet: the app works offline and must not be able to send anything out -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Android's web view expects this even though every file comes from the app itself.
+         The Content-Security-Policy in index.html blocks every outside address. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- The evening reminder does not need to be exact to the minute -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
     <uses-permission android:name="android.permission.VIBRATE" />

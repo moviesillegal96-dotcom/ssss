@@ -61,5 +61,6 @@ for(let i=1;i<5;i++){await keys('000000');await p.locator('#l-msg',{hasText:'Wro
 await p.reload();await p.locator('#l-msg',{hasText:'Too many'}).waitFor();assert.ok(await p.isDisabled('[data-k="1"]'));
 await p.evaluate(()=>{const k='paper-journal-pin',v=JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify({...v,until:0}))});await p.reload();await keys('135790');await p.locator('main').waitFor();step('PIN locks, waits after 5 wrong tries and opens with the right one');
 await p.click('#pin-set');await title('turn it off');await keys('135790');await toast('PIN lock is off');await p.reload();assert.ok(await p.isVisible('main'));step('PIN can be turned off');
+assert.equal(await p.evaluate(()=>fetch('https://example.com/').then(()=>'sent','x').catch(()=>'blocked')),'blocked');assert.ok(await p.evaluate(()=>new Promise(r=>{document.addEventListener('securitypolicyviolation',()=>r(true));fetch('https://example.com/').catch(()=>{});setTimeout(()=>r(false),2000)})));step('the app itself blocks outside addresses');
 assert.deepEqual(errors,[]);step('no errors, nothing loaded from the internet');
 await b.close();srv.close();
