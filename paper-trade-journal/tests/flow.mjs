@@ -36,7 +36,10 @@ const old={app:'paper-journal-v1',S:{start:1e6,quit:8e5,risk:1,day:2,week:3,mont
 await p.setInputFiles('#b-file',{name:'x.json',mimeType:'application/json',buffer:Buffer.from('{"app":"other","T":[]}')});await toast('not a backup');
 await p.setInputFiles('#b-file',{name:'x.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(old))});await toast('Restored 1 trades');assert.equal((await stored()).T.length,3);assert.equal((await stored()).S.fee,.3);step('old backup restores, a wrong file does not');
 await p.reload();assert.equal((await stored()).T.length,3);await tab('Today');assert.match(await text('#open'),/From the old app/);step('still there after a restart');
-await tab('Tools');await p.fill('#q-tool','slippage');assert.ok(await p.isVisible('#p-words'));await p.fill('#q-tool','zzz');assert.ok(await p.isVisible('#q-none'));step('search');
+await tab('Tools');for(const[g,size]of Object.entries({trading:18,crypto:8,money:8,decide:5})){await p.check(`[name=group][value=${g}]`);const l=p.locator('#calcs>details:visible');assert.equal(await l.count(),size);
+  for(const o of await p.$$eval('#calcs>details:not([hidden]) .out',e=>e.map(x=>x.innerHTML)))assert.ok(!/NaN|undefined|Infinity|Check this|must be above/.test(o),o)}
+await p.click('#k-bet summary');await p.fill('#k-bet-s','0');assert.match(await text('#k-bet .out'),/The gamble/);await p.fill('#k-bet-g','0');assert.match(await text('#k-bet .out'),/must be above zero/);await p.fill('#k-bet-g','200.000');step('all calculator groups work');
+await p.fill('#q-tool','slippage');assert.ok(await p.isVisible('#p-words'));await p.fill('#q-tool','zzz');assert.ok(await p.isVisible('#q-none'));step('search');
 await tab('Results');await p.fill('#h-a','1000000000');await p.fill('#h-b','1100000000');await p.click('#hf button');await toast('Comparison saved');assert.match(await text('#hold'),/Holding Bitcoin: 10%/);step('compare with Bitcoin');
 assert.match(await text('#split'),/Rules followed/);step('where the result comes from');
 await tab('Journal');await p.check('[value=notes]');await p.click('#nf .go');await toast('Write one sentence');

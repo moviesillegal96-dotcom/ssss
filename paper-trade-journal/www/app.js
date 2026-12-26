@@ -1,4 +1,5 @@
 import {CALC,bal,closed,groups,indicators,nf,num,opens,pc,pct,period,plan,result,rp,sg,status,summary,used,usedIfStopped} from './calc.js';
+import {CRYPTO,DECIDE,MONEY,TRADING} from './money.js';
 import {CHECKLIST,GLOSSARY} from './words.js';
 import {FEELS,fromBackup,load,loadNotes,loadTheme,loadTools,save,saveNotes,saveTheme,saveTools,toBackup} from './store.js';
 import {LENGTH,checkPin,hasPin,removePin,setPin,waitLeft} from './pin.js';
@@ -130,11 +131,14 @@ function go(){
 /* Tools */
 const mem=loadTools(),chevron='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const tool=(id,name,about,fields)=>`<details id="k-${id}"><summary>${name}${chevron}</summary><div class="tool"><p class="note">${about}</p>${fields}<div class="out" aria-live="polite"></div></div></details>`;
-$('calcs').innerHTML=CALC.map(([id,n,d,f])=>tool(id,n,d,`<div class="two">${f.map(([k,l,x])=>`<label>${l}<input id="k-${id}-${k}" inputmode="decimal" autocomplete="off" value="${esc(mem[id+'-'+k]??x)}"></label>`).join('')}</div>`)).join('')
+// The original calculators come first in their group
+const inCrypto=c=>['usd','lev'].includes(c[0]),GROUPS={trading:[...CALC.filter(c=>!inCrypto(c)),...TRADING],crypto:[...CALC.filter(inCrypto),...CRYPTO],money:MONEY,decide:DECIDE},EVERY=Object.values(GROUPS).flat();
+const groupOf=Object.fromEntries(Object.entries(GROUPS).flatMap(([g,l])=>l.map(c=>['k-'+c[0],g])));groupOf['k-ind']='trading';
+$('calcs').innerHTML=EVERY.map(([id,n,d,f])=>tool(id,n,d,`<div class="two">${f.map(([k,l,x])=>`<label>${l}<input id="k-${id}-${k}" inputmode="decimal" autocomplete="off" value="${esc(mem[id+'-'+k]??x)}"></label>`).join('')}</div>`)).join('')
   +tool('ind','Moving average and RSI','Paste daily closing prices, oldest first, one per line. They describe the past. They do not tell you to buy or sell.','<label>Closing prices<textarea id="k-ind-p" rows="5"></textarea></label>');
 const show=(id,r)=>document.querySelector(`#k-${id} .out`).innerHTML=typeof r==='string'?`<p>${esc(r)}</p>`:`<dl class="rows">${rows(r)}</dl>`;
-function runCalc(c){const v={};for(const[k,l,,p]of c[3]){v[k]=(p?pct:num)($(`k-${c[0]}-${k}`).value);if(!Number.isFinite(v[k]))return show(c[0],'Check this number: '+l);if(!(v[k]>0)&&!['fee','tax','w'].includes(k)&&c[0]!=='avg')return show(c[0],'This must be above zero: '+l)}show(c[0],c[4](v))}
-CALC.forEach(c=>{runCalc(c);$('k-'+c[0]).addEventListener('input',e=>{mem[e.target.id.slice(2)]=e.target.value;saveTools(mem);runCalc(c)})});
+function runCalc(c){const v={};for(const[k,l,,p,zero]of c[3]){v[k]=(p?pct:num)($(`k-${c[0]}-${k}`).value);if(!Number.isFinite(v[k]))return show(c[0],'Check this number: '+l);if(!(v[k]>0)&&!zero&&!['fee','tax','w'].includes(k)&&c[0]!=='avg')return show(c[0],'This must be above zero: '+l)}show(c[0],c[4](v))}
+EVERY.forEach(c=>{runCalc(c);$('k-'+c[0]).addEventListener('input',e=>{mem[e.target.id.slice(2)]=e.target.value;saveTools(mem);runCalc(c)})});
 const runInd=()=>show('ind',indicators($('k-ind-p').value));runInd();$('k-ind-p').oninput=runInd;
 $('p-words').innerHTML=rows(GLOSSARY);
 $('pre').innerHTML=CHECKLIST.map((t,i)=>`<label class="check"><input type="checkbox" id="pre-${i}"><span>${t}</span></label>`).join('');
@@ -143,10 +147,10 @@ $('pre').onchange=countChecks;$('pre-x').onclick=()=>{all('#pre input').forEach(
 // Searching looks through calculators and words together
 function drawTools(){
   const q=$('q-tool').value.trim().toLowerCase(),pane=picked('pane');let hits=0;
-  all('#calcs>details,#p-words>div').forEach(e=>{const hit=!q||(e.id?e.querySelector('summary').textContent+e.querySelector('p').textContent:e.textContent).toLowerCase().includes(q);e.hidden=!hit;hits+=hit});
-  $('pane').hidden=!!q;$('p-calcs').hidden=!q&&pane!=='calcs';$('p-pre').hidden=!!q||pane!=='pre';$('p-words').hidden=!q&&pane!=='words';
+  all('#calcs>details,#p-words>div').forEach(e=>{const hit=q?(e.id?e.querySelector('summary').textContent+e.querySelector('p').textContent:e.textContent).toLowerCase().includes(q):!e.id||groupOf[e.id]===picked('group');e.hidden=!hit;hits+=hit});
+  $('pane').hidden=$('group').hidden=!!q;$('p-calcs').hidden=!q&&pane!=='calcs';$('p-pre').hidden=!!q||pane!=='pre';$('p-words').hidden=!q&&pane!=='words';
   $('p-calcs').querySelector('.note').hidden=!!q;$('q-none').hidden=!q||hits>0}
-$('q-tool').oninput=drawTools;$('pane').onchange=drawTools;drawTools();
+$('q-tool').oninput=drawTools;$('pane').onchange=$('group').onchange=drawTools;drawTools();
 
 /* Events */
 all('.price').forEach(e=>e.addEventListener('change',()=>{const n=num(e.value);if(n>0)e.value=nf(n,8)}));

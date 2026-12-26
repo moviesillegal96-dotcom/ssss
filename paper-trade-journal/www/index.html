@@ -54,7 +54,7 @@
   <h1 class="title">Tools</h1>
   <label>Find a calculator or word<input id="q-tool" type="search"></label>
   <fieldset class="pick" id="pane"><legend class="hush">Show</legend><label><input type="radio" name="pane" value="calcs" checked><span>Calculators</span></label><label><input type="radio" name="pane" value="pre"><span>Checklist</span></label><label><input type="radio" name="pane" value="words"><span>Words</span></label></fieldset>
-  <div id="p-calcs"><p class="note">The numbers inside are examples. Change them to yours. Results are sums, not predictions.</p><div id="calcs"></div></div>
+  <div id="p-calcs"><fieldset class="pick tabs" id="group"><legend class="hush">Kind of calculator</legend><label><input type="radio" name="group" value="trading" checked><span>Trading</span></label><label><input type="radio" name="group" value="crypto"><span>Crypto</span></label><label><input type="radio" name="group" value="money"><span>My money</span></label><label><input type="radio" name="group" value="decide"><span>Decisions</span></label></fieldset><p class="note">The numbers inside are examples. Change them to yours. Results are sums, not predictions.</p><div id="calcs"></div></div>
   <div id="p-pre"><p id="pre-r" aria-live="polite"></p><div id="pre"></div><button type="button" id="pre-x">Clear checklist</button></div>
   <dl id="p-words"></dl>
   <p id="q-none" class="empty" hidden>Nothing matches. Try a shorter word.</p>
