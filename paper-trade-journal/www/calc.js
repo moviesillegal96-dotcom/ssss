@@ -38,6 +38,13 @@ export function plan(S,T,e,s,g){
   if(qty*e<1)return{m:'No paper cash left. Close an open trade first.'};
   const loss=qty*unit,win=qty*((g-e)-f*e-z*g);return{e,s,g,qty,loss,win,r:win/loss}}
 
+/* results after costs, and what they mean */
+export function summary(S,T){const c=closed(T),n=c.length,W=c.filter(t=>t.pnl>0),L=c.filter(t=>t.pnl<0),av=a=>a.length?a.reduce((s,t)=>s+t.pnl,0)/a.length:0,ret=(bal(S,T)/S.start-1)*100;
+  let b=S.start,pk=b,dd=0;for(const t of c){b+=t.pnl;pk=Math.max(pk,b);dd=Math.max(dd,(pk-b)/pk*100)}
+  const hold=S.ha>0&&S.hb>0?(S.hb/S.ha-1)*100:null;
+  const verdict=n<50?['Not enough data yet',`${n} of 50 paper trades closed. Any result before 50 can easily be luck.`]:ret<=0?['This strategy is losing','After 50 or more trades it has not made money after costs.']:hold===null?['Profitable on paper so far','Compare it with holding Bitcoin below before you trust it.']:ret>hold?['Beating Bitcoin on paper so far','That is a good sign, not a guarantee. Real trades add slippage and pressure.']:['Holding Bitcoin did better','The strategy made money, but doing nothing made more.'];
+  return{n,ret,dd,hold,verdict,winRate:n?W.length/n*100:null,followed:n?c.filter(t=>t.ok).length/n*100:null,avgWin:av(W),avgLoss:av(L)}}
+
 /* calculators: [id,name,what it does,[[key,label,example,'p' for percent]],sum] */
 const F=['fee','Fee per buy or sell %','0,3','p'],X=['tax','Tax on each sale %','0,21','p'];
 export const CALC=[

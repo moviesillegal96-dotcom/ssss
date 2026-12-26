@@ -8,10 +8,12 @@ const src=readFileSync(new URL('../reference/paper-trade-journal.html',import.me
 const lines=(a,b)=>src.slice(a-1,b).join('\n');
 const NOW=+new Date(2026,11,24,15,0); // a Thursday
 const makeOld=new Function('Date','$','show',`${lines(134,163)}\n${lines(216,233)}\n${lines(242,244)}
-return{nf,rp,sg,pc,num,pct,DEF,CALC,result,since,used,status,plan,bal,ind,set:(s,t)=>{S=s;T=t}}`);
+const drawChart=()=>{};${lines(176,182)}
+return{nf,rp,sg,pc,num,pct,DEF,CALC,result,since,used,status,plan,bal,ind,drawResults,set:(s,t)=>{S=s;T=t}}`);
 class FixedDate extends Date{constructor(...a){a.length?super(...a):super(NOW)}static now(){return NOW}}
 const fields={};let shown;
-const old=makeOld(FixedDate,id=>({value:fields[id]??''}),(_,r)=>{shown=r});
+const drawn={};
+const old=makeOld(FixedDate,id=>/^(verdict|vwhy|nums|hold)$/.test(id)?drawn[id]??={}:{value:fields[id]??''},(_,r)=>{shown=r});
 
 let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
 const DAY=864e5;
@@ -68,3 +70,14 @@ test('usedIfStopped equals closing the open trades at their stops',()=>{
   const e=1.5e9,s=1.425e9,p=C.plan(C.DEF,[],e,s,1.7e9),t={id:'a',entry:e,stop:s,qty:p.qty,opened:NOW};
   assert.ok(Math.abs(C.usedIfStopped(C.DEF,[t],'day',NOW)-1)<1e-9);
   assert.equal(C.usedIfStopped(C.DEF,[],'day',NOW),0)});
+
+test('results and verdict match the original on 2000 random journals',()=>{
+  const seen=new Set();
+  for(let i=0;i<2000;i++){const[S,T]=journal();
+    if(i%2){const m=[-.65,-.4,-.3][i%3];while(T.length<55)T.push({id:'x'+T.length,closed:NOW-T.length*DAY,pnl:(rnd()+m)*9000,ok:true})}
+    if(i%5){S.ha=1e9;S.hb=(.9+rnd()*.4)*1e9}
+    old.set(S,T);old.drawResults();const r=C.summary(S,T),p=x=>x===null?'No trades':C.pc(x);
+    assert.deepEqual(r.verdict,[drawn.verdict.textContent,drawn.vwhy.textContent]);seen.add(r.verdict[0]);
+    assert.deepEqual([...drawn.nums.innerHTML.matchAll(/<b>(.*?)<\/b>/g)].map(m=>m[1]),[C.pc(r.ret),C.pc(r.dd),p(r.winRate),p(r.followed),C.rp(r.avgWin),C.rp(r.avgLoss)]);
+    assert.equal(drawn.hold.textContent,r.hold===null?'Enter both prices to compare over the same period.':`Holding Bitcoin: ${C.pc(r.hold)}. Your paper trades: ${C.pc(r.ret)}.`)}
+  assert.equal(seen.size,5)});

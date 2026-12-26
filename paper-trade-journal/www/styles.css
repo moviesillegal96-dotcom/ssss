@@ -9,6 +9,7 @@
   --line:light-dark(#dde1e5,#2d3339);
   --soft:light-dark(#eff2f4,#23282e);
   --press:light-dark(#e0e5e9,#30373e);
+  --edge:light-dark(#838c96,#66707b);
   --focus:light-dark(#0b6a94,#a9dcf5);
   /* The instrument panel is graphite in both themes, so ice blue always has contrast */
   --panel:light-dark(#1b1f24,#1d2227);
@@ -19,7 +20,7 @@
   --ice:#a9dcf5;
   --stop:#c9261b;
   --stop-tick:#ff5a4d;
-  --ease:cubic-bezier(.2,.7,.2,1);
+  --ease:cubic-bezier(.22,1,.36,1);
 }
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -28,19 +29,19 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 "Inter Tight",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 h1,h2,p,dl,dd{margin:0}
 .in{max-width:560px;margin-inline:auto;padding-inline:20px}
-svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 
 /* Instrument panel */
-#cluster{background:var(--panel);color:var(--p-ink);padding:calc(18px + env(safe-area-inset-top)) 0 22px;transition:background-color .25s var(--ease);--focus:var(--ice)}
+#cluster{background:var(--panel);color:var(--p-ink);padding:calc(16px + env(safe-area-inset-top)) 0 20px;transition:background-color .25s var(--ease);--focus:var(--ice)}
 #cluster header{display:flex;justify-content:space-between;gap:12px}
-#st{font-size:24px;line-height:1.15;font-weight:600;letter-spacing:-.01em}
-#why{color:var(--p-dim);font-size:15px;margin-top:4px;max-width:34ch}
+#st{font-size:24px;line-height:1.15;font-weight:600}
+#why{color:var(--p-dim);font-size:14px;margin-top:4px}
 .limits{flex:none;display:grid;place-items:center;width:48px;height:48px;margin:-10px -12px 0 0;color:var(--p-ink);border-radius:10px}
 .limits:active{background:#ffffff1f}
 .limits svg{width:24px;height:24px}
 
-#dial{position:relative;max-width:360px;margin:14px auto 0}
+#dial{position:relative;max-width:360px;margin:12px auto 0}
 #dial svg{display:block;width:100%;overflow:visible}
 #dial path{stroke-linecap:butt}
 #d-track,#d-fill,#d-next{stroke-width:16}
@@ -55,53 +56,171 @@ svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-
 #d-read{position:absolute;inset:31% 0 auto;text-align:center;font-size:14px;color:var(--p-dim)}
 #d-read b{display:block;color:var(--p-ink);font-size:76px;line-height:.95;font-weight:600;letter-spacing:-.045em}
 #d-read i{font-style:normal;font-size:32px;font-weight:500;letter-spacing:0;margin-left:3px;color:var(--p-dim)}
-#d-rp{position:absolute;inset:auto 0 0;text-align:center;font-size:15px;font-weight:500}
+#d-rp{position:absolute;inset:auto 0 0;text-align:center;font-weight:500}
 #d-if{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:12px;font-size:14px;color:var(--p-dim)}
 #d-if:empty{display:none}
 #d-if::before{content:"";flex:none;width:22px;height:10px;background:repeating-linear-gradient(90deg,var(--ice) 0 2px,transparent 2px 5px)}
 #d-if b{color:var(--p-ink);font-weight:600}
 
-#longer{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:22px;font-size:14px}
+#longer{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px;font-size:14px}
 #longer p{display:flex;justify-content:space-between;gap:8px}
 #longer span{color:var(--p-dim)}
 #longer b{font-weight:500}
-.bar{height:6px;margin-top:7px;background:var(--p-track);border-right:3px solid var(--stop-tick)}
+.bar{height:8px;margin-top:8px;background:var(--p-track);border-right:3px solid var(--stop-tick)}
 .bar i{display:block;height:100%;background:var(--ice);transform-origin:left;transition:transform .7s var(--ease)}
 
 /* Stopped: the whole panel turns red. Nothing else in the app does. */
 #cluster.stop{--panel:var(--stop);--p-dim:#ffe3e0;--p-track:#8f1710;--p-tick:#f0a49e;--ice:#fff;--stop-tick:#fff}
 
 /* Balance */
-#bal{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 16px;white-space:nowrap;padding-block:18px}
+#bal{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 16px;white-space:nowrap;padding-block:20px;align-items:end}
 #bal div{display:flex;justify-content:flex-end;flex-direction:column-reverse}
 #bal dt{font-size:13px;color:var(--dim)}
-#bal dd{font-size:19px;font-weight:600;line-height:1.3;letter-spacing:-.01em}
+#bal dd{font-weight:600}
+#bal div:first-child dd{font-size:20px;line-height:1.2}
 
 /* Open trades */
-h2{font-size:17px;font-weight:600;line-height:1.2;padding:18px 0 14px;border-top:1px solid var(--line)}
-.trade+.trade{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
-.trade header{display:flex;align-items:baseline;gap:8px;font-size:15px}
-.trade header b{font-size:19px;font-weight:600}
-.trade header time{color:var(--dim)}
-.trade header strong{margin-left:auto;font-size:19px;font-weight:600}
+h2{font-size:16px;font-weight:600;line-height:1.25;padding:20px 0 12px;border-top:1px solid var(--line)}
+.trade+.trade{border-top:1px solid var(--line);margin-top:20px;padding-top:20px}
+.line{display:flex;align-items:baseline;gap:8px}
+.line b{font-weight:600}
+.line time{color:var(--dim);font-size:14px}
+.line strong{margin-left:auto;font-weight:600}
 p{text-wrap:pretty}
-.trade>p{margin-top:4px;overflow-wrap:anywhere}
-.trade dl{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
-.trade dt{font-size:13px;color:var(--dim)}
-.trade dd{font-size:14px;font-weight:500}
-.act{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px}
-button{font:600 16px "Inter Tight",system-ui,sans-serif;min-height:50px;padding:0 18px;border:0;border-radius:8px;background:var(--soft);color:var(--ink)}
-button:active{background:var(--press)}
+.why{display:block;margin-top:4px;overflow-wrap:anywhere}
+.prices{display:flex;flex-wrap:wrap;white-space:nowrap;justify-content:space-between;gap:10px;margin-top:12px}
+.prices dt{font-size:13px;color:var(--dim)}
+.prices dd{font-size:14px;font-weight:500}
+.act{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:16px}
+button{font:600 16px "Inter Tight",system-ui,sans-serif;min-height:48px;padding:0 20px;transition:background-color .15s var(--ease),transform .15s var(--ease);border:0;border-radius:8px;background:var(--soft);color:var(--ink)}
+button:active{background:var(--press);transform:scale(.98)}
 button.go{background:var(--ink);color:var(--bg)}
 button.go:active{opacity:.8}
 .empty{color:var(--dim);max-width:36ch}
 
 nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav div{max-width:560px;margin:auto;display:grid;grid-template-columns:repeat(5,1fr);padding:0 6px}
-nav a{position:relative;display:grid;place-items:center;align-content:center;gap:3px;min-height:64px;color:var(--dim);text-decoration:none;font-size:12.5px;font-weight:500}
-nav svg{width:23px;height:23px}
+nav a{position:relative;display:grid;place-items:center;align-content:center;gap:4px;min-height:64px;color:var(--dim);text-decoration:none;font-size:12px;font-weight:500}
+nav svg{width:24px;height:24px}
 nav a:active{color:var(--ink)}
 nav a[aria-current]{color:var(--ink);font-weight:600}
 nav a[aria-current]::before{content:"";position:absolute;top:-1px;width:36px;height:3px;background:var(--ink)}
+
+[hidden]{display:none!important}
+.hush{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.note{color:var(--dim);font-size:14px}
+.title{font-size:24px;line-height:1.15;font-weight:600;padding-top:calc(20px + env(safe-area-inset-top));margin-bottom:20px}
+button:disabled{background:var(--soft);color:var(--dim);transform:none}
+
+/* Fields */
+form{display:grid;gap:20px}
+fieldset{border:0;margin:0;padding:0}
+legend{padding:0;font-weight:500}
+label{display:block;font-weight:500;text-wrap:balance}
+input,textarea{display:block;width:100%;min-height:48px;margin-top:8px;padding:12px;font:400 16px/1.4 "Inter Tight",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:8px}
+textarea{resize:none;field-sizing:content;min-height:72px}
+input[type=search]{appearance:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;align-items:end}
+.unit{position:relative;display:block;margin-top:8px}
+.unit input{margin:0}
+.unit::before,.unit::after{position:absolute;top:0;line-height:48px;font-weight:400;color:var(--dim);pointer-events:none}
+.rp::before{content:"Rp";left:12px}.rp input{padding-left:36px;padding-right:8px}
+.pc::after{content:"%";right:12px}.pc input{padding-right:32px}
+.check{display:flex;gap:12px;align-items:center;min-height:48px;font-weight:400}
+.check input{flex:none;width:24px;height:24px;min-height:0;margin:0;accent-color:var(--ink)}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick legend{margin-bottom:8px}
+.pick label{flex:1 0 auto;position:relative}
+.pick input{position:absolute;inset:0;margin:0;opacity:0}
+.pick span{display:grid;place-items:center;min-height:48px;padding:0 12px;border-radius:8px;background:var(--soft);font-size:14px;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.pick :checked+span{background:var(--ink);color:var(--bg)}
+.pick :focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
+
+/* New: same graphite panel and same stripes as the dial. Stripes always mean money at risk. */
+#blocked{background:var(--stop);color:#fff;padding:16px 0;margin-bottom:20px}
+#blocked b{font-weight:600}
+#calc{background:var(--panel);color:var(--p-dim);border-radius:12px;padding:16px;font-size:14px}
+.size{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px}
+.size b{order:-1;width:100%;color:var(--p-ink);font-size:32px;line-height:1.2;font-weight:600}
+.size span:last-child{margin-left:auto}
+.rail{position:relative;display:flex;height:16px;margin:16px 0 28px;background:var(--p-track);border-left:4px solid var(--stop-tick)}
+.risk{background:repeating-linear-gradient(90deg,var(--ice) 0 2px,transparent 2px 5px);border-right:3px solid var(--p-ink)}
+.gain{background:var(--ice)}
+.need{position:absolute;top:-4px;height:24px;width:2px;background:var(--p-ink);font-style:normal}
+.need span{position:absolute;top:24px;left:50%;transform:translateX(-50%);color:var(--p-ink);font-size:13px;font-weight:500}
+#calc dl{display:flex;justify-content:space-between;gap:12px;margin-bottom:12px}
+#calc dl div:last-child{text-align:right}
+#calc dd{color:var(--p-ink);font-size:16px;font-weight:600}
+
+/* Label left, value right */
+.rows div{display:flex;justify-content:space-between;align-items:baseline;gap:4px 16px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}
+.rows dt{color:var(--dim);font-size:14px}
+.rows dd{font-weight:600;margin-left:auto}
+
+/* Tools */
+#pane,#j-f{margin:12px 0 20px}
+#calcs,#p-words{margin-top:16px}
+#calcs details{border-top:1px solid var(--line)}
+summary{cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+#calcs summary{display:flex;justify-content:space-between;align-items:center;min-height:52px;font-weight:500}
+#calcs summary svg{flex:none;width:20px;height:20px;color:var(--dim);transition:transform .15s var(--ease)}
+#calcs [open] summary svg{transform:rotate(180deg)}
+.tool{display:grid;gap:16px;padding-bottom:24px}
+.out{background:var(--soft);border-radius:8px;padding:12px 16px}
+.out .rows div{border:0;padding:4px 0}
+#pre{margin:12px 0 16px}
+#pre .check{padding:8px 0;border-top:1px solid var(--line)}
+#pre-r b{font-weight:600}
+#pre-x{width:100%}
+#p-words div{padding:12px 0;border-top:1px solid var(--line)}
+#p-words dt{font-weight:600}
+#p-words dd{color:var(--dim)}
+
+/* Journal */
+#log .trade{margin:0;padding:0;border-top:1px solid var(--line)}
+#log summary{padding:16px 0}
+#log .broke{display:block;margin-top:4px;font-size:14px;font-weight:600}
+#log [open]{padding-bottom:20px}
+#log .prices{margin:0 0 12px}
+
+/* Results */
+#v-results .title{margin-bottom:4px}
+#chart{display:block;width:100%;height:196px;margin:20px 0 12px;overflow:visible}
+#chart.none{height:32px}
+#chart text{fill:var(--dim);stroke:none;font-size:13px}
+#chart .grid{stroke:var(--line);stroke-width:1}
+#chart .start{stroke:var(--edge);stroke-width:1;stroke-dasharray:2 4}
+#chart polyline{stroke:var(--ink);stroke-width:2.5}
+#chart circle{fill:var(--ice);stroke:var(--ink);stroke-width:2.5}
+#hold{margin-top:16px}
+
+/* Limits */
+.back{display:flex;align-items:center;gap:4px;padding-top:calc(8px + env(safe-area-inset-top));margin-bottom:12px}
+.back h1{font-size:24px;line-height:1.15;font-weight:600}
+.back a{display:grid;place-items:center;width:48px;height:48px;margin-left:-12px;border-radius:8px;color:var(--ink)}
+.back a:active{background:var(--soft)}
+.back svg{width:24px;height:24px}
+#sf legend{font-weight:600;margin-bottom:4px}
+#sf label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-weight:400}
+#sf .unit{flex:none;width:144px;margin:0}
+#sf .pc{width:96px}
+#sf input{text-align:right}
+#sf .note{margin-top:8px}
+#v-limits h2{margin-top:32px;padding-bottom:4px}
+#v-limits .two{margin-top:16px}
+#v-limits .two button{padding:0 8px}
+
+/* Close trade opens from the bottom, near the thumb */
+dialog{width:100%;max-width:560px;margin:auto auto 0;border:0;border-radius:16px 16px 0 0;background:var(--bg);color:var(--ink);padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
+dialog[open]{animation:rise .3s var(--ease)}
+dialog::backdrop{background:#0009}
+dialog h2{border:0;padding:0 0 16px;font-size:20px}
+dialog .act{margin:0}
+#c-res:empty{display:none}
+@keyframes rise{from{transform:translateY(24px);opacity:0}}
+
+#toast{position:fixed;inset:auto 16px calc(76px + env(safe-area-inset-bottom));max-width:528px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px;padding:4px 4px 4px 16px;border-radius:12px;background:var(--ink);color:var(--bg)}
+#toast button{background:transparent;color:inherit;text-decoration:underline;text-underline-offset:4px}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

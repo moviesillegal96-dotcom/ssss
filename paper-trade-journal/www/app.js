@@ -1,11 +1,13 @@
-import {DEF,KEY,bal,closed,nf,opens,pc,period,rp,sg,status,used,usedIfStopped} from './calc.js';
+import {CALC,bal,closed,indicators,nf,num,opens,pc,pct,period,plan,result,rp,sg,status,summary,used,usedIfStopped} from './calc.js';
+import {CHECKLIST,GLOSSARY} from './words.js';
+import {fromBackup,load,loadTools,save,saveTools,toBackup} from './store.js';
 
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const picked=name=>document.querySelector(`input[name=${name}]:checked`)?.value??'';
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
-
-let S={...DEF},T=[];
-try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');S={...DEF,...d.S};T=d.T||[]}catch{}
+const rows=l=>l.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
+let{S,T}=load(),closing=null,limitsDirty=false;
 
 /* The dial: 240 degrees, 0 at lower left, the limit at lower right */
 const CX=160,CY=150,R=104,A0=150,SWEEP=240;
@@ -25,16 +27,19 @@ let shown=0,frame=0;
 function setDial(f){shown=f;$('d-fill').setAttribute('d',arc(0,f));const[x,y,u,v]=line(f,R-12,R+12);$('d-mark').setAttribute('d',`M${x} ${y}L${u} ${v}`);$('d-num').textContent=nf(f*100)}
 function moveDial(to){
   cancelAnimationFrame(frame);
-  if(calm.matches)return setDial(to);
+  if(calm.matches||to===shown)return setDial(to);
   const from=shown,t0=performance.now();
   const step=t=>{const k=Math.min(1,Math.max(0,(t-t0)/800));setDial(from+(to-from)*(1-(1-k)**3));if(k<1)frame=requestAnimationFrame(step)};
   frame=requestAnimationFrame(step)}
 
+/* Trades */
 const day=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-const trade=t=>`<article class="trade"><header><b>${esc(t.coin)}</b><time>${day(t.opened)}</time><strong>${rp(t.qty*t.entry)}</strong></header>
-<p>${esc(t.why)}</p>
-<dl><div><dt>Stop</dt><dd>${rp(t.stop)}</dd></div><div><dt>Entry</dt><dd>${rp(t.entry)}</dd></div><div><dt>Target</dt><dd>${rp(t.target)}</dd></div></dl>
-<div class="act"><button class="go" data-a="close" data-id="${esc(t.id)}">Close trade</button><button data-a="del" data-id="${esc(t.id)}">Delete</button></div></article>`;
+const prices=(t,done)=>`<dl class="prices">${rows([['Stop price',nf(t.stop)],['Entry price',nf(t.entry)],done?['Exit price',nf(t.exit)]:['Target price',nf(t.target)]])}</dl>`;
+const button=(a,t,label,go)=>`<button ${go?'class="go" ':''}data-a="${a}" data-id="${esc(t.id)}">${label}</button>`;
+const trade=t=>`<article class="trade"><header class="line"><b>${esc(t.coin)}</b><time>${day(t.opened)}</time><strong>${rp(t.qty*t.entry)}</strong></header>
+<p class="why">${esc(t.why)}</p>${prices(t)}<div class="act">${button('close',t,'Close trade',true)}${button('del',t,'Delete')}</div></article>`;
+const entry=t=>`<details class="trade"><summary><span class="line"><b>${esc(t.coin)}</b><time>${day(t.closed)}</time><strong>${sg(t.pnl)}</strong></span><span class="why">${esc(t.why)}</span>${t.ok?'':'<span class="broke">Rule broken</span>'}</summary>
+${prices(t,true)}<p class="note">Target was ${rp(t.target)}. ${t.ok?'Plan followed.':'Rule broken.'}</p><div class="act">${button('reopen',t,'Reopen to fix')}${button('del',t,'Delete')}</div></details>`;
 
 function drawToday(){
   const stop=status(S,T),part=k=>Math.min(1,used(S,T,k)/S[k]),f=part('day'),open=opens(T),b=bal(S,T);
@@ -52,4 +57,121 @@ function drawToday(){
   $('bal').innerHTML=[['Paper balance',rp(b)],['Profit or loss',sg(b-S.start)],['Trades closed',`${closed(T).length} of 50`]].map(([l,v])=>`<div><dt>${l}</dt><dd>${v}</dd></div>`).join('');
   $('open').innerHTML=open.map(trade).join('')||`<p class="empty">No open trades.${stop?'':' Tap New when you have a setup you can explain in one sentence.'}</p>`}
 
-drawToday();
+
+const readPlan=()=>plan(S,T,num($('t-in').value),num($('t-stop').value),num($('t-tar').value));
+function drawPlan(){
+  const s=status(S,T),p=readPlan();
+  $('blocked').hidden=!s;if(s){$('blocked').querySelector('b').textContent=s[0];$('blocked').querySelector('p').textContent=s[1]+' You can still use the calculator, but saving is off.'}
+  $('t-save').disabled=!!s;
+  if(p.m)return $('calc').innerHTML=`<p>${esc(p.m)}</p>`;
+  // One loss wide on the left, the gain to the same scale on the right, and a mark where 2x begins
+  const r=Math.max(0,p.r),wide=1+Math.max(2.5,r);
+  $('calc').innerHTML=`<p class="size"><span>Paper size</span><b>${rp(p.qty*p.e)}</b><span>${nf(p.qty,8)} ${picked('coin')}</span></p>
+<div class="rail" aria-hidden="true"><i class="risk" style="width:${100/wide}%"></i><i class="gain" style="width:${100*r/wide}%"></i><i class="need" style="left:${300/wide}%"><span>2x</span></i></div>
+<dl>${rows([['If the stop hits',rp(-p.loss)],['If the target hits',sg(p.win)]])}</dl>
+<p>${p.r>=2?`Possible gain is ${nf(p.r,1)}x the loss, after costs.`:`Possible gain is only ${nf(r,1)}x the loss after costs. You need at least 2x.`}</p>`}
+
+function drawLog(){
+  const f=picked('jf'),q=$('j-q').value.trim().toLowerCase(),c=closed(T);
+  const l=c.slice().reverse().filter(t=>(f==='all'||f==='win'&&t.pnl>0||f==='loss'&&t.pnl<0||f==='broke'&&!t.ok)&&t.why.toLowerCase().includes(q));
+  $('log').innerHTML=l.map(entry).join('')||`<p class="empty">${c.length?'No trades match.':'Closed trades appear here with your reason and the result after costs.'}</p>`}
+
+function drawChart(){
+  const s=$('chart'),w=s.clientWidth;if(!w)return;
+  let b=S.start;const p=[b,...closed(T).map(t=>b+=t.pnl)];
+  s.classList.toggle('none',p.length<2);
+  if(p.length<2)return s.innerHTML='<text x="0" y="20">Your balance line starts after the first closed trade.</text>';
+  const lo=Math.min(...p),hi=Math.max(...p),r=hi-lo||1,X=i=>i*(w-8)/(p.length-1),Y=v=>168-(v-lo)/r*136;
+  const rule=(v,label,dy)=>`<line class="grid" x1="0" x2="${w}" y1="${Y(v)}" y2="${Y(v)}"/><text x="0" y="${Y(v)+dy}">${label} ${rp(v)}</text>`;
+  s.innerHTML=rule(hi,'High',-8)+rule(lo,'Low',20)+`<line class="start" x1="0" x2="${w}" y1="${Y(S.start)}" y2="${Y(S.start)}"/><polyline points="${p.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/><circle cx="${X(p.length-1)}" cy="${Y(p.at(-1))}" r="6"/>`}
+
+function drawResults(){
+  const r=summary(S,T),orNone=x=>x===null?'No trades':pc(x);
+  $('verdict').textContent=r.verdict[0];$('vwhy').textContent=r.verdict[1];
+  $('nums').innerHTML=rows([['Return after costs',pc(r.ret)],['Biggest drop',pc(r.dd)],['Win rate',orNone(r.winRate)],['Rules followed',orNone(r.followed)],['Average win',rp(r.avgWin)],['Average loss',rp(r.avgLoss)]]);
+  $('hold').textContent=r.hold===null?'Enter both prices to compare over the same period.':`Holding Bitcoin: ${pc(r.hold)}. Your paper trades: ${pc(r.ret)}.`;
+  drawChart()}
+
+const FIELDS={'s-start':'start','s-quit':'quit','s-risk':'risk','s-day':'day','s-week':'week','s-month':'month','s-fee':'fee','s-tax':'tax'};
+function fill(){
+  if(!limitsDirty)for(const i in FIELDS)$(i).value=nf(S[FIELDS[i]],3);
+  if(document.activeElement?.form!==$('hf')){$('h-a').value=S.ha?nf(S.ha,2):'';$('h-b').value=S.hb?nf(S.hb,2):''}}
+function draw(){drawToday();drawPlan();drawLog();drawResults();fill()}
+
+/* Saving. If the device refuses, the old state comes back. */
+async function commit(s,t){const old=[S,T];S=s;T=t;draw();try{await save(S,T);return true}catch{[S,T]=old;draw();toast('Not saved. Try again.');return false}}
+const saveTrade=t=>commit(S,[...T.filter(x=>x.id!==t.id),t]);
+const dropTrade=async t=>{if(await commit(S,T.filter(x=>x.id!==t.id)))toast('Trade deleted',()=>saveTrade(t))};
+function toast(m,undo){const t=$('toast'),b=t.children[1];t.children[0].textContent=m;b.hidden=!undo;b.onclick=()=>{t.hidden=true;undo()};t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,undo?8000:3500)}
+
+/* Screens */
+const ORDER=['today','new','tools','journal','results','limits'];let current='';
+function go(){
+  const h=location.hash.slice(1),v=ORDER.includes(h)?h:'today';if(v===current)return;
+  const from=ORDER.indexOf(current),to=ORDER.indexOf(v);current=v;
+  for(const k of ORDER)$('v-'+k).hidden=k!==v;
+  all('nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  scrollTo(0,0);if(v==='results')drawChart();
+  if(from>=0&&!calm.matches)$('v-'+v).animate([{opacity:0,transform:`translateX(${to>from?24:-24}px)`},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.22,1,.36,1)'})}
+
+/* Tools */
+const mem=loadTools(),chevron='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const tool=(id,name,about,fields)=>`<details id="k-${id}"><summary>${name}${chevron}</summary><div class="tool"><p class="note">${about}</p>${fields}<div class="out" aria-live="polite"></div></div></details>`;
+$('calcs').innerHTML=CALC.map(([id,n,d,f])=>tool(id,n,d,`<div class="two">${f.map(([k,l,x])=>`<label>${l}<input id="k-${id}-${k}" inputmode="decimal" autocomplete="off" value="${esc(mem[id+'-'+k]??x)}"></label>`).join('')}</div>`)).join('')
+  +tool('ind','Moving average and RSI','Paste daily closing prices, oldest first, one per line. They describe the past. They do not tell you to buy or sell.','<label>Closing prices<textarea id="k-ind-p" rows="5"></textarea></label>');
+const show=(id,r)=>document.querySelector(`#k-${id} .out`).innerHTML=typeof r==='string'?`<p>${esc(r)}</p>`:`<dl class="rows">${rows(r)}</dl>`;
+function runCalc(c){const v={};for(const[k,l,,p]of c[3]){v[k]=(p?pct:num)($(`k-${c[0]}-${k}`).value);if(!Number.isFinite(v[k]))return show(c[0],'Check this number: '+l);if(!(v[k]>0)&&!['fee','tax','w'].includes(k)&&c[0]!=='avg')return show(c[0],'This must be above zero: '+l)}show(c[0],c[4](v))}
+CALC.forEach(c=>{runCalc(c);$('k-'+c[0]).addEventListener('input',e=>{mem[e.target.id.slice(2)]=e.target.value;saveTools(mem);runCalc(c)})});
+const runInd=()=>show('ind',indicators($('k-ind-p').value));runInd();$('k-ind-p').oninput=runInd;
+$('p-words').innerHTML=rows(GLOSSARY);
+$('pre').innerHTML=CHECKLIST.map((t,i)=>`<label class="check"><input type="checkbox" id="pre-${i}"><span>${t}</span></label>`).join('');
+const countChecks=()=>{const n=all('#pre input:checked').length;$('pre-r').innerHTML=n===CHECKLIST.length?'<b>All checked.</b> It can still lose, so keep the planned size.':`<b>${n} of ${CHECKLIST.length} checked.</b> If one is missing, skip the trade.`};
+$('pre').onchange=countChecks;$('pre-x').onclick=()=>{all('#pre input').forEach(e=>e.checked=false);countChecks()};countChecks();
+// Searching looks through calculators and words together
+function drawTools(){
+  const q=$('q-tool').value.trim().toLowerCase(),pane=picked('pane');let hits=0;
+  all('#calcs>details,#p-words>div').forEach(e=>{const hit=!q||(e.id?e.querySelector('summary').textContent+e.querySelector('p').textContent:e.textContent).toLowerCase().includes(q);e.hidden=!hit;hits+=hit});
+  $('pane').hidden=!!q;$('p-calcs').hidden=!q&&pane!=='calcs';$('p-pre').hidden=!!q||pane!=='pre';$('p-words').hidden=!q&&pane!=='words';
+  $('p-calcs').querySelector('.note').hidden=!!q;$('q-none').hidden=!q||hits>0}
+$('q-tool').oninput=drawTools;$('pane').onchange=drawTools;drawTools();
+
+/* Events */
+all('.price').forEach(e=>e.addEventListener('change',()=>{const n=num(e.value);if(n>0)e.value=nf(n,8)}));
+$('tf').addEventListener('input',drawPlan);$('tf').addEventListener('change',drawPlan);
+$('tf').onsubmit=async e=>{
+  e.preventDefault();if(status(S,T))return;
+  const p=readPlan(),why=$('t-why').value.trim();
+  if(!why)return toast('Write your reason first.'),$('t-why').focus();if(p.m)return toast(p.m);if(p.r<2)return toast('Possible gain is under 2x the loss. Skip this one.');if(!$('t-ok').checked)return toast('Confirm that it follows your rules.');
+  $('t-save').disabled=true;const now=Date.now();
+  if(await saveTrade({id:'t'+now.toString(36)+Math.random().toString(36).slice(2,6),coin:picked('coin'),why,entry:p.e,stop:p.s,target:p.g,qty:p.qty,opened:now})){$('tf').reset();location.hash='today';toast('Paper trade saved')}
+  drawPlan()};
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-a]'),t=b&&T.find(x=>x.id===b.dataset.id);if(!t)return;
+  if(b.dataset.a==='del')dropTrade(t);
+  if(b.dataset.a==='reopen'){const{closed:_a,exit:_b,pnl:_c,ok:_d,...o}=t;if(await saveTrade(o)){location.hash='today';toast('Reopened',()=>saveTrade(t))}}
+  if(b.dataset.a==='close'){closing=t;$('cf').reset();$('c-res').textContent='';$('c-t').textContent=`Close ${t.coin} trade`;$('dlg').showModal()}});
+$('c-out').oninput=()=>{const x=num($('c-out').value);$('c-res').textContent=x>0&&closing?'Result after costs: '+sg(result(S,closing,x)):''};
+$('c-x').onclick=()=>$('dlg').close();
+$('cf').onsubmit=async e=>{
+  e.preventDefault();const x=num($('c-out').value),k=picked('cok');
+  if(!(x>0))return $('c-res').textContent='Enter the exit price.';if(!k)return $('c-res').textContent='Say if you followed your plan.';
+  const t=T.find(a=>a.id===closing?.id);$('dlg').close();
+  if(t&&!t.closed&&await saveTrade({...t,exit:x,pnl:result(S,t,x),ok:k==='y',closed:Date.now()}))toast('Trade closed')};
+$('j-f').onchange=drawLog;$('j-q').oninput=drawLog;
+$('sf').addEventListener('input',()=>limitsDirty=true);
+$('sf').onsubmit=async e=>{
+  e.preventDefault();const n={...S};for(const i in FIELDS)n[FIELDS[i]]=(i==='s-start'||i==='s-quit'?num:pct)($(i).value);
+  if(!Object.values(FIELDS).every(k=>Number.isFinite(n[k])))return toast('Check the numbers. One is empty or not valid.');if(!(n.start>0&&n.quit<n.start))return toast('The quit line must be below the starting balance.');
+  if(![n.risk,n.day,n.week,n.month].every(v=>v>0&&v<=100)||n.fee>=10||n.tax>=10)return toast('Limits must be above 0 and up to 100%.');
+  if(await commit(n,T)){limitsDirty=false;fill();toast('Limits saved')}};
+$('hf').onsubmit=async e=>{e.preventDefault();const a=num($('h-a').value),b=num($('h-b').value);if(!(a>0&&b>0))return toast('Enter both prices.');if(await commit({...S,ha:a,hb:b},T))toast('Comparison saved')};
+$('b-save').onclick=()=>{
+  const d=new Date(),two=n=>String(n).padStart(2,'0'),a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([toBackup(S,T)],{type:'application/json'}));a.download=`paper-journal-${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('b-load').onclick=()=>$('b-file').click();
+$('b-file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;let d;try{d=fromBackup(await f.text())}catch{return toast('That is not a backup from this app.')}finally{e.target.value=''}
+  const ids=new Set(d.T.map(t=>t.id));limitsDirty=false;if(await commit(d.S,[...T.filter(t=>!ids.has(t.id)),...d.T]))toast(`Restored ${d.T.length} trades`)};
+addEventListener('hashchange',go);new ResizeObserver(()=>current==='results'&&drawChart()).observe($('chart'));
+
+draw();go();
